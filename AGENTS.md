@@ -14,4 +14,8 @@ Tasteprint 是运行在编程 Agent 中的 UI 设计 Skill。架构以 [docs/arc
 
 ## 当前状态
 
-V0.1 第 1 步：基准设计和旋钮（见 docs/architecture.md 第 6、7 节）。
+V0.1 第 1 步：基准设计和旋钮（见 docs/architecture.md 第 6、7 节）。已完成生成器、组合规则、来源说明和示范页面，等待用户确认示范页面的视觉效果。
+
+- 生成设计参数：`node scripts/tokens.mjs --format json|css|tailwind [--input knobs.json] [--output file] [--prefix tp]`
+- 彩色语义角色中，`<color>-text` 为第 11 阶，`<color>-text-strong` 为第 12 阶；中性色为 `text-muted`（11）和 `text`（12）。
+- 示范页面在 `baseline/samples/`，`theme.css` 由生成器以默认旋钮生成，不要手改。
