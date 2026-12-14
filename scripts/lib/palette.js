@@ -81,7 +81,9 @@ export function generatePalette(baseline, knobs, mode) {
     steps[10] = fitContrast(steps[10], backgrounds, 4.5, textTarget);
     steps[11] = fitContrast(steps[11], surfaces, 7, textTarget);
     const prefix = name === 'neutral' ? '' : name + '-';
-    roles.forEach((role, i) => { semantic[prefix + role] = steps[i]; });
+    // 彩色的第 11 阶才是可读的彩色文字（如报错、链接），第 12 阶为深色强调文字。
+    const names = name === 'neutral' ? roles : [...roles.slice(0, 10), 'text', 'text-strong'];
+    names.forEach((role, i) => { semantic[prefix + role] = steps[i]; });
   }
   semantic['focus-ring'] = fitContrast(scales.accent[6], surfaces, 3, textTarget);
   return { scales, adjustments, semantic: { ...semantic, ...shadows[mode] } };

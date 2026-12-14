@@ -46,7 +46,8 @@ function checkPalette(tokens, mode) {
     const steps = scales[name];
     assert.equal(steps.length, 12);
     const prefix = name === 'neutral' ? '' : name + '-';
-    for (const [i, role] of roles.entries()) {
+    const names = name === 'neutral' ? roles : [...roles.slice(0, 10), 'text', 'text-strong'];
+    for (const [i, role] of names.entries()) {
       assert.match(steps[i], /^#[A-F0-9]{6}$/);
       assert.equal(semantic[prefix + role], steps[i]);
     }
