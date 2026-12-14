@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>编辑任务 · 折页工作室</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="base.css">
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 4h20L12 13H2Zm0 12h9l-9 7Zm12-1 8-7v12H7Z"/></svg>
+      折页工作室
+    </div>
+    <nav aria-label="工作区">
+      <a href="task-list.html"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></svg>全部任务</a>
+      <a href="task-list.html?view=mine"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-10 16-10 16 0"/></svg>我的任务</a>
+      <a href="task-list.html?view=star"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-1Z"/></svg>已收藏</a>
+      <a href="settings.html"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>工作区设置</a>
+    </nav>
+    <nav aria-label="项目">
+      <h2 class="muted">项目</h2>
+      <a href="task-list.html?view=book"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0 0 4h12M5 5v14M9 3v14"/></svg>折页阅读器</a>
+      <a href="task-list.html?view=api"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>开放平台</a>
+      <a href="task-list.html?view=web"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M8 9v11"/></svg>官网</a>
+    </nav>
+    <div class="person account"><span class="avatar" aria-hidden="true">林</span>林亦辰</div>
+  </aside>
+  <main>
+    <header>
+      <div class="line">
+        <a class="line back" href="task-list.html"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>全部任务</a>
+        <span class="muted">/</span>
+        <span class="code"></span>
+      </div>
+      <div class="actions">
+        <button type="button" class="icon theme" aria-label="切换深浅色" title="切换深浅色">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="light"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1m0-14-1 1M6 18l-1 1"/></svg>
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="dark"><path d="M20.5 14A9 9 0 0 1 10 3.5a9 9 0 1 0 10.5 10.5Z"/></svg>
+        </button>
+        <button class="primary" form="editor">保存更改</button>
+      </div>
+    </header>
+    <form id="editor" class="editor">
+      <div class="content">
+        <h1><textarea class="title" rows="1" placeholder="输入任务标题" required aria-label="任务标题"></textarea></h1>
+        <section class="section">
+          <h2><label class="line" for="description">任务描述<svg aria-hidden="true" viewBox="0 0 24 24" class="muted"><path d="m3 21 5-1L21 7l-4-4L4 16Zm11-15 4 4"/></svg></label></h2>
+          <textarea id="description" class="description" rows="4" placeholder="补充背景和完成条件"></textarea>
+        </section>
+        <fieldset class="checks section">
+          <legend>验收条件</legend>
+          <label class="option"><input type="checkbox" checked><span>断网后重新打开文章，回到上次阅读的段落</span></label>
+          <label class="option"><input type="checkbox" checked><span>切换字号后，阅读位置仍与原文对应</span></label>
+          <label class="option"><input type="checkbox"><span>恢复网络时，不用旧进度覆盖本地记录</span></label>
+        </fieldset>
+        <section class="section">
+          <h2>活动记录</h2>
+          <div class="divided">
+            <div class="event">
+              <span class="avatar" aria-hidden="true">沈</span>
+              <div><strong>沈舟</strong><time>今天 10:42</time>
+                <p>在 iPhone 15 上测过了，切到飞行模式再打开文章，位置是对的。</p>
+              </div>
+            </div>
+            <div class="event">
+              <span class="avatar" aria-hidden="true">林</span>
+              <div><strong>林亦辰</strong> <span class="muted">将状态从待处理改为进行中</span><time>昨天 16:20</time></div>
+            </div>
+            <div class="event">
+              <span class="avatar" aria-hidden="true">许</span>
+              <div><strong>许棠</strong> <span class="muted">创建了任务</span><time>12 月 10 日</time></div>
+            </div>
+          </div>
+        </section>
+      </div>
+      <section class="properties stack">
+        <h2>任务属性</h2>
+        <div class="line muted"><span class="grow">项目</span><span id="project"></span></div>
+        <label class="field">负责人
+          <select id="owner">
+            <option>林亦辰</option><option>沈舟</option><option>许棠</option><option>周知夏</option><option>邹远</option>
+          </select>
+        </label>
+        <label class="field">截止日期<input type="date"></label>
+        <div class="field">
+          <span id="state-label">状态</span>
+          <details open>
+            <summary aria-labelledby="state-label state"><span id="state" class="line"></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <div class="menu" role="group" aria-labelledby="state-label">
+              <button class="plain" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>待处理</button>
+              <button class="plain" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path fill="currentColor" stroke="none" d="M12 6a6 6 0 0 1 0 12Z"/></svg>进行中</button>
+              <button class="plain" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>已完成</button>
+            </div>
+          </details>
+        </div>
+      </section>
+    </form>
+  </main>
+  <script src="tasks.js"></script>
+  <script>
+    const root = document.documentElement;
+    document.querySelector('.theme').onclick = () => {
+      const theme = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      root.dataset.theme = theme === 'light' ? 'dark' : 'light';
+    };
+
+    const id = new URLSearchParams(location.search).get('id');
+    const draft = new URLSearchParams(location.hash.slice(1)).get('title');
+    const task = tasks.find(item => item.id === id) || (draft && id
+      ? { id, title: draft, owner: '林亦辰', due: '', state: '待处理', description: '' }
+      : tasks[0]);
+    document.querySelector('.code').textContent = task.id;
+    document.querySelector('.title').value = task.title;
+    document.querySelector('#description').value = task.description;
+    document.querySelector('#project').textContent = projects[task.id.split('-')[0]];
+    document.querySelector('#owner').value = task.owner;
+    document.querySelector('input[type=date]').value = task.due;
+    if (task !== tasks[0]) {
+      document.querySelector('.checks').hidden = true;
+      document.querySelector('.divided').textContent = '暂无活动记录';
+    }
+
+    const menu = document.querySelector('details');
+    const summary = menu.querySelector('summary');
+    const choices = menu.querySelectorAll('button');
+    function selectState(choice) {
+      for (const button of choices) button.ariaPressed = String(button === choice);
+      document.querySelector('#state').replaceChildren(choice.firstElementChild.cloneNode(true), choice.textContent);
+    }
+    function closeMenu() {
+      menu.open = false;
+      summary.focus();
+    }
+    for (const button of choices) {
+      if (button.textContent === task.state) selectState(button);
+      button.onclick = () => { selectState(button); closeMenu(); };
+    }
+    document.addEventListener('keydown', event => {
+      if (menu.open && event.key === 'Escape') closeMenu();
+    });
+    document.addEventListener('click', event => {
+      if (!menu.contains(event.target) && !event.target.closest('.theme')) menu.open = false;
+    });
+    const save = document.querySelector('button[form]');
+    document.querySelector('form').onsubmit = event => {
+      event.preventDefault();
+      save.textContent = '已保存';
+    };
+    document.querySelector('form').oninput = menu.querySelector('.menu').onclick = () => {
+      save.textContent = '保存更改';
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>工作区设置 · 折页工作室</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="base.css">
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 4h20L12 13H2Zm0 12h9l-9 7Zm12-1 8-7v12H7Z"/></svg>
+      折页工作室
+    </div>
+    <nav aria-label="工作区">
+      <a href="task-list.html"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></svg>全部任务</a>
+      <a href="task-list.html?view=mine"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-10 16-10 16 0"/></svg>我的任务</a>
+      <a href="task-list.html?view=star"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-1Z"/></svg>已收藏</a>
+      <a href="settings.html" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>工作区设置</a>
+    </nav>
+    <nav aria-label="项目">
+      <h2 class="muted">项目</h2>
+      <a href="task-list.html?view=book"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0 0 4h12M5 5v14M9 3v14"/></svg>折页阅读器</a>
+      <a href="task-list.html?view=api"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>开放平台</a>
+      <a href="task-list.html?view=web"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M8 9v11"/></svg>官网</a>
+    </nav>
+    <div class="person account"><span class="avatar" aria-hidden="true">林</span>林亦辰</div>
+  </aside>
+  <main>
+    <header>
+      <h1>工作区设置</h1>
+      <div class="actions">
+        <button type="button" class="icon theme" aria-label="切换深浅色" title="切换深浅色">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="light"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1m0-14-1 1M6 18l-1 1"/></svg>
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="dark"><path d="M20.5 14A9 9 0 0 1 10 3.5a9 9 0 1 0 10.5 10.5Z"/></svg>
+        </button>
+        <button class="primary" form="settings">保存设置</button>
+      </div>
+    </header>
+    <div class="settings">
+      <form id="settings">
+        <section class="section">
+          <h2>基本信息</h2>
+          <div class="divided">
+            <label class="setting">
+              <span>工作区名称</span>
+              <input type="text" placeholder="输入工作区名称" required value="折页工作室">
+            </label>
+            <label class="setting">
+              <span>每周开始于</span>
+              <select><option>星期一</option><option>星期日</option></select>
+            </label>
+          </div>
+        </section>
+        <section class="section">
+          <h2>任务通知</h2>
+          <div class="divided">
+            <div class="setting">
+              <div>截止提醒<p id="reminder">任务到期前一天，给负责人发送提醒。</p></div>
+              <label class="switch"><input type="checkbox" role="switch" aria-label="截止提醒" aria-describedby="reminder" checked></label>
+            </div>
+            <div class="setting">
+              <div>每周摘要<p id="digest">每周一上午 9 点，将上周完成的任务发到成员邮箱。</p></div>
+              <label class="switch"><input type="checkbox" role="switch" aria-label="每周摘要" aria-describedby="digest"></label>
+            </div>
+          </div>
+        </section>
+      </form>
+      <section class="section">
+        <h2>成员邀请</h2>
+        <div class="setting">
+          <div id="invitations">暂无待接受的邀请<p>新成员加入后可查看工作区内的所有公开项目。</p></div>
+          <button id="invite">邀请成员</button>
+        </div>
+      </section>
+      <section class="section">
+        <h2>解散工作区</h2>
+        <div class="setting">
+          <div>解散后，所有项目和任务都将永久删除。<p id="condition">请先归档仍在进行的 3 个项目。</p></div>
+          <button disabled aria-describedby="condition" class="danger">解散工作区</button>
+        </div>
+      </section>
+    </div>
+    <dialog aria-labelledby="invite-title">
+      <form method="dialog">
+        <h2 id="invite-title">邀请成员</h2>
+        <label class="field">邮箱地址<input type="email" placeholder="输入成员邮箱" name="email" required autofocus></label>
+        <footer>
+          <button formnovalidate value="cancel">取消</button>
+          <button class="primary" value="send">发送邀请</button>
+        </footer>
+      </form>
+    </dialog>
+  </main>
+  <script>
+    const root = document.documentElement;
+    document.querySelector('.theme').onclick = () => {
+      const theme = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      root.dataset.theme = theme === 'light' ? 'dark' : 'light';
+    };
+
+    const settings = document.querySelector('#settings');
+    const save = document.querySelector('button[form]');
+    settings.onsubmit = event => {
+      event.preventDefault();
+      document.querySelector('.brand').lastChild.textContent = settings.querySelector('input').value;
+      save.textContent = '已保存';
+    };
+    settings.oninput = () => { save.textContent = '保存设置'; };
+
+    const dialog = document.querySelector('dialog');
+    document.querySelector('#invite').onclick = () => dialog.showModal();
+    dialog.onclose = () => {
+      if (dialog.returnValue !== 'send') return;
+      const input = dialog.querySelector('input');
+      document.querySelector('#invitations').firstChild.textContent = '等待 ' + input.value + ' 接受邀请';
+      input.value = dialog.returnValue = '';
+    };
+  </script>
+</body>
+</html>

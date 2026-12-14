@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>全部任务 · 折页工作室</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="base.css">
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 4h20L12 13H2Zm0 12h9l-9 7Zm12-1 8-7v12H7Z"/></svg>
+      折页工作室
+    </div>
+    <nav aria-label="工作区">
+      <a href="task-list.html" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></svg>全部任务</a>
+      <a href="task-list.html?view=mine"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-10 16-10 16 0"/></svg>我的任务</a>
+      <a href="task-list.html?view=star"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-1Z"/></svg>已收藏</a>
+      <a href="settings.html"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>工作区设置</a>
+    </nav>
+    <nav aria-label="项目">
+      <h2 class="muted">项目</h2>
+      <a href="task-list.html?view=book"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0 0 4h12M5 5v14M9 3v14"/></svg>折页阅读器</a>
+      <a href="task-list.html?view=api"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>开放平台</a>
+      <a href="task-list.html?view=web"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M8 9v11"/></svg>官网</a>
+    </nav>
+    <div class="person account"><span class="avatar" aria-hidden="true">林</span>林亦辰</div>
+  </aside>
+  <main>
+    <header>
+      <h1>全部任务</h1>
+      <div class="actions">
+        <button type="button" class="icon theme" aria-label="切换深浅色" title="切换深浅色">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="light"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1m0-14-1 1M6 18l-1 1"/></svg>
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="dark"><path d="M20.5 14A9 9 0 0 1 10 3.5a9 9 0 1 0 10.5 10.5Z"/></svg>
+        </button>
+        <button class="primary" id="create"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>新建任务</button>
+      </div>
+    </header>
+    <div class="toolbar">
+      <label class="search">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="search" aria-label="搜索任务" placeholder="搜索任务、编号或负责人">
+      </label>
+      <select aria-label="按状态筛选">
+        <option value="">全部状态</option>
+        <option>进行中</option>
+        <option>待处理</option>
+        <option>已完成</option>
+      </select>
+    </div>
+    <section class="group" data-state="进行中">
+      <h2 class="line"><svg aria-hidden="true" viewBox="0 0 24 24" class="accent"><circle cx="12" cy="12" r="9"/><path fill="currentColor" stroke="none" d="M12 6a6 6 0 0 1 0 12Z"/></svg>进行中<span></span></h2>
+      <div class="divided"></div>
+    </section>
+    <section class="group" data-state="待处理">
+      <h2 class="line"><svg aria-hidden="true" viewBox="0 0 24 24" class="muted"><circle cx="12" cy="12" r="9"/></svg>待处理<span></span></h2>
+      <div class="divided"></div>
+    </section>
+    <section class="group" data-state="已完成">
+      <h2 class="line"><svg aria-hidden="true" viewBox="0 0 24 24" class="muted"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>已完成<span></span></h2>
+      <div class="divided"></div>
+    </section>
+    <div class="section stack" hidden id="empty">
+      <p role="status">没有匹配的任务</p>
+      <div><button id="clear">清空筛选</button></div>
+    </div>
+    <template>
+      <div class="task">
+        <a>
+          <span class="code"></span>
+          <span class="subject"></span>
+          <span class="meta">
+            <span class="project"><span class="tag"></span></span>
+            <span class="person"><span class="avatar" aria-hidden="true"></span></span>
+            <span class="due"></span>
+          </span>
+        </a>
+        <button class="icon star"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-1Z"/></svg></button>
+      </div>
+    </template>
+    <dialog aria-labelledby="new-title">
+      <form method="dialog">
+        <h2 id="new-title">新建任务</h2>
+        <div class="stack">
+          <label class="field">任务标题<input required pattern=".*\S.*" placeholder="输入任务标题" autofocus name="title"></label>
+          <label class="field">项目
+            <select name="project">
+              <option value="RD">折页阅读器</option>
+              <option value="API">开放平台</option>
+              <option value="WEB">官网</option>
+            </select>
+          </label>
+        </div>
+        <footer>
+          <button formnovalidate value="cancel">取消</button>
+          <button value="add" class="primary">创建任务</button>
+        </footer>
+      </form>
+    </dialog>
+  </main>
+  <script src="tasks.js"></script>
+  <script>
+    const root = document.documentElement;
+    document.querySelector('.theme').onclick = () => {
+      const theme = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      root.dataset.theme = theme === 'light' ? 'dark' : 'light';
+    };
+
+    const search = document.querySelector('input[type=search]');
+    const filter = document.querySelector('.toolbar select');
+    const groups = document.querySelectorAll('.group');
+    const view = new URLSearchParams(location.search).get('view');
+    const current = [...document.querySelectorAll('nav a')].find(a =>
+      new URL(a.href).searchParams.get('view') === view);
+    if (current) {
+      document.querySelector('nav [aria-current]').removeAttribute('aria-current');
+      current.setAttribute('aria-current', 'page');
+      document.querySelector('h1').textContent = current.textContent;
+    }
+
+    function applyFilters() {
+      const query = search.value.trim().toLowerCase();
+      let total = 0;
+      for (const group of groups) {
+        let count = 0;
+        for (const row of group.querySelectorAll('.task')) {
+          row.hidden = (filter.value && filter.value !== group.dataset.state)
+            || !row.textContent.toLowerCase().includes(query)
+            || (view === 'star' && row.querySelector('button').ariaPressed !== 'true');
+          if (!row.hidden) count++;
+        }
+        group.hidden = !count;
+        group.querySelector('h2 span').textContent = count;
+        total += count;
+      }
+      const empty = document.querySelector('#empty');
+      const noStars = view === 'star' && !document.querySelector('.star[aria-pressed="true"]');
+      empty.hidden = total > 0;
+      empty.querySelector('p').textContent = noStars ? '还没有收藏的任务' : '没有匹配的任务';
+      empty.querySelector('button').textContent = noStars ? '查看全部任务' : '清空筛选';
+    }
+
+    function addRow(task) {
+      const project = projects[task.id.split('-')[0]];
+      if (view === 'mine' && task.owner !== '林亦辰') return;
+      if (current && ['book', 'api', 'web'].includes(view) && project !== current.textContent) return;
+      const row = document.querySelector('template').content.firstElementChild.cloneNode(true);
+      row.querySelector('a').href = 'detail-edit.html?' + new URLSearchParams({ id: task.id });
+      if (task.draft) row.querySelector('a').hash = new URLSearchParams({ title: task.title });
+      row.querySelector('.code').textContent = task.id;
+      row.querySelector('.subject').textContent = task.title;
+      row.querySelector('.tag').textContent = project;
+      row.querySelector('.avatar').textContent = task.owner[0];
+      row.querySelector('.person').append(task.owner);
+      row.querySelector('.due').textContent = task.due
+        ? Number(task.due.slice(5, 7)) + ' 月 ' + Number(task.due.slice(8)) + ' 日' : '未排期';
+      const star = row.querySelector('button');
+      star.ariaLabel = '收藏任务 ' + task.id;
+      star.ariaPressed = String(!!task.starred);
+      star.onclick = () => {
+        star.ariaPressed = String(star.ariaPressed !== 'true');
+        applyFilters();
+        if (row.hidden) search.focus();
+      };
+      document.querySelector('[data-state="' + task.state + '"] .divided').append(row);
+    }
+    tasks.forEach(addRow);
+    search.oninput = filter.onchange = applyFilters;
+    document.querySelector('#clear').onclick = () => {
+      if (view === 'star' && !document.querySelector('.star[aria-pressed="true"]')) {
+        location.href = 'task-list.html';
+        return;
+      }
+      search.value = filter.value = '';
+      applyFilters();
+      search.focus();
+    };
+    applyFilters();
+
+    const dialog = document.querySelector('dialog');
+    const projectField = dialog.querySelector('select');
+    document.querySelector('#create').onclick = () => {
+      const project = Object.keys(projects).find(key => projects[key] === current?.textContent);
+      projectField.value = project || 'RD';
+      projectField.disabled = !!project;
+      dialog.showModal();
+    };
+    dialog.onclose = () => {
+      if (dialog.returnValue !== 'add') return;
+      const form = dialog.querySelector('form');
+      const data = new FormData(form);
+      const task = { id: projectField.value + '-' + (250 + tasks.length), title: data.get('title').trim(),
+        owner: '林亦辰', due: '', state: '待处理', draft: true, starred: view === 'star' };
+      tasks.push(task);
+      addRow(task);
+      document.querySelector('#clear').click();
+      dialog.returnValue = '';
+      form.reset();
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+// 列表与详情共用同一组示例数据。
+const tasks = [
+  { id: 'RD-248', title: '离线阅读时保留上次的滚动位置', owner: '林亦辰', due: '2026-12-15', state: '进行中', starred: true,
+    description: '在地铁上断网后重新打开长文，阅读器会跳回开头。\n\n按文章 ID 在本地记录最后读到的段落。恢复网络后，以最近一次阅读的位置为准。' },
+  { id: 'API-96', title: '为 Webhook 增加签名校验', owner: '周知夏', due: '2026-12-16', state: '进行中',
+    description: '在请求头中附上签名和发送时间，补一份接收端的校验示例。' },
+  { id: 'RD-251', title: '修复 iOS 18 下目录跳转后的标题遮挡', owner: '沈舟', due: '2026-12-16', state: '进行中',
+    description: '从目录跳转到章节时，为顶部工具栏留出高度。' },
+  { id: 'WEB-72', title: '整理冬季更新日志', owner: '许棠', due: '2026-12-18', state: '进行中',
+    description: '补充离线阅读、批量导入和目录跳转的使用示例。' },
+  { id: 'RD-257', title: '导入 EPUB 后，按原书章节顺序合并重复的目录项', owner: '林亦辰', due: '2026-12-18', state: '待处理',
+    description: '仅当标题和目标段落都相同时才合并，保留同名的不同章节。' },
+  { id: 'RD-254', title: '校对繁体中文标点', owner: '许棠', due: '2026-12-19', state: '待处理',
+    description: '检查直排模式的引号、书名号和省略号。' },
+  { id: 'API-99', title: '补齐 OAuth 令牌过期的错误示例', owner: '周知夏', due: '2026-12-21', state: '待处理', starred: true,
+    description: '区分令牌过期和授权撤销，注明两种情况下客户端的处理方式。' },
+  { id: 'WEB-75', title: '下载页增加 macOS 版本要求', owner: '邹远', due: '2026-12-22', state: '待处理',
+    description: '在下载按钮旁标明最低系统版本。' },
+  { id: 'RD-260', title: '支持批量移出稍后读', owner: '沈舟', due: '', state: '待处理',
+    description: '从稍后读移出时保留文章和已有批注。' },
+  { id: 'RD-239', title: '同步进度改为按书籍显示', owner: '林亦辰', due: '2026-12-12', state: '已完成',
+    description: '每本书单独显示已同步的批注数量。' },
+  { id: 'WEB-68', title: '替换首页的产品截图', owner: '邹远', due: '2026-12-11', state: '已完成',
+    description: '首页切换为当前稳定版的浅色和深色截图。' },
+];
+const projects = { RD: '折页阅读器', API: '开放平台', WEB: '官网' };
