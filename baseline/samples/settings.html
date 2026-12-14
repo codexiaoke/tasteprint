@@ -25,7 +25,7 @@
       <a href="task-list.html?view=api"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>开放平台</a>
       <a href="task-list.html?view=web"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M8 9v11"/></svg>官网</a>
     </nav>
-    <div class="person account"><span class="avatar" aria-hidden="true">林</span>林亦辰</div>
+    <div class="account">林亦辰</div>
   </aside>
   <main>
     <header>
@@ -47,10 +47,14 @@
               <span>工作区名称</span>
               <input type="text" placeholder="输入工作区名称" required value="折页工作室">
             </label>
-            <label class="setting">
-              <span>每周开始于</span>
-              <select><option>星期一</option><option>星期日</option></select>
-            </label>
+            <div class="setting">
+              <label for="week">每周开始于</label>
+              <button type="button" id="week" class="picker"></button>
+              <div class="menu" popover>
+                <div data-key="x">星期一</div>
+                <div data-key="x">星期日</div>
+              </div>
+            </div>
           </div>
         </section>
         <section class="section">
@@ -93,13 +97,9 @@
       </form>
     </dialog>
   </main>
+  <script src="controls.js"></script>
   <script>
-    const root = document.documentElement;
-    document.querySelector('.theme').onclick = () => {
-      const theme = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-      root.dataset.theme = theme === 'light' ? 'dark' : 'light';
-    };
-
+    selectControl(document.querySelector('#week'), '星期一');
     const settings = document.querySelector('#settings');
     const save = document.querySelector('button[form]');
     settings.onsubmit = event => {
