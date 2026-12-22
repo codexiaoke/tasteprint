@@ -34,14 +34,14 @@ node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format css
 node "$SKILL_DIR/scripts/preview-bar.mjs" --input .tasteprint/knobs.json --prefix tp --mode light --output .tasteprint/preview/preview-bar.js
 ```
 
-- 页面里的颜色、字号、圆角、间距、控件高度与动效全部引用 `theme.css` 的 `--tp-*` 变量，不写死。
+- 页面里的颜色、字号、圆角、间距、控件高度与动效全部引用 `theme.css` 的 `--tp-*` 变量，不写死；`html, body` 必须设置 `background: var(--tp-canvas); color: var(--tp-text);`，避免深色模式漏出白色默认背景。
 - 每个 HTML 页面 `</body>` 前引入 `<script src="preview-bar.js"></script>`。调参条默认收成右下角“调样式”胶囊，可用旁边的图标按钮挪到左下角；页面右下角有主要按钮时留出底部余量。交付时不带走。
 
 ## 3. 页面内容与交互
 
 - **范围**：首轮 1 屏，方向确认后再扩展到第 2 屏。用户指定或项目已装现成组件库时，贴近其能力边界；否则用纯 HTML/CSS，双击即开。
 - **真实业务文案**，不用“示例标题”“Lorem ipsum”。
-- **可点交互**：侧栏/标签能切换，菜单与弹窗能开合且焦点返回，输入与提交有假反馈（不接后台）。控件用项目样式，不用浏览器默认外观；不用文字图标和 emoji。
+- **可点交互**：侧栏/标签能切换，菜单与弹窗能开合且焦点返回，输入与提交有假反馈（不接后台）。**禁止直接使用原生 `<select>`、`<input type="date|time|color">` 及未重置外观的复选框/单选/开关（含弹窗内部）**，全部重写为项目自定义样式；不用文字图标和 emoji。
 - **状态钩子**（补齐长文本/空态时）：主体标 `data-tp-when="normal long"`，空状态标 `data-tp-when="empty"`（含恢复入口），关键标题标 `data-tp-long="超长串"`，调参条即可一键切换。这些容器用了 `flex`/`grid` 时加 `[hidden] { display: none !important; }`。
 - **反 AI 样板自查**：换个产品文案后是否一模一样？有没有多余渐变、发光、卡片套卡片、无用统计卡？用户在意的参考特点体现了吗？
 

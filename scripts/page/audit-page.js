@@ -43,8 +43,8 @@
 
   function rootBackground() {
     const scheme = style(document.documentElement).colorScheme || '';
-    const theme = document.documentElement.dataset.theme;
-    if (theme === 'dark' || (/dark/.test(scheme) && !/light/.test(scheme))) return [18, 18, 18, 1];
+    // Only trust actual CSS color-scheme, not data-theme, because browsers paint transparent roots white unless color-scheme: dark is set.
+    if (/dark/.test(scheme) && !/light/.test(scheme)) return [18, 18, 18, 1];
     return WHITE;
   }
 
@@ -179,8 +179,51 @@
   }
 
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'META', 'LINK', 'TITLE']);
-  const NATIVE_INPUTS = new Set(['checkbox', 'radio', 'date', 'time', 'datetime-local', 'month', 'week', 'range', 'file']);
+  const NATIVE_POPUP_INPUTS = new Set(['date', 'time', 'datetime-local', 'month', 'week', 'color']);
+  const NATIVE_STYLE_INPUTS = new Set(['checkbox', 'radio', 'range']);
   const INTERACTIVE_ROLES = new Set(['button', 'link', 'tab', 'menuitem', 'option', 'switch', 'checkbox', 'radio', 'combobox']);
+
+  // Dedicated full-DOM native control pass so controls inside closed <dialog> or collapsed panels cannot slip through.
+  if (document.body) {
+    for (const el of document.body.querySelectorAll('select, input')) {
+      if (el.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')) continue;
+      const isHiddenProxy = el.getAttribute('tabindex') === '-1' && el.getAttribute('aria-hidden') === 'true';
+      if (isHiddenProxy || el.hidden) continue;
+      const tag = el.tagName;
+      const type = tag === 'SELECT' ? 'select' : (el.getAttribute('type') || 'text').toLowerCase();
+      if (type === 'hidden') continue;
+      const cs = style(el);
+      const inClosedDialog = Boolean(el.closest('dialog:not([open])'));
+      const ownHidden = cs.display === 'none' || cs.visibility === 'hidden';
+      if (type === 'file' && ownHidden && !inClosedDialog) continue;
+      const sel = selectorOf(el);
+      const rect = el.getBoundingClientRect();
+      const box = rect.width > 0 && rect.height > 0 ? boxOf(rect) : null;
+
+      if (tag === 'SELECT' || NATIVE_POPUP_INPUTS.has(type) || type === 'file') {
+        push({
+          rule: 'check:native-control',
+          severity: 'rough',
+          selector: sel,
+          message: `禁止直接使用浏览器原生 ${type} 控件（会弹出随系统变化的原生菜单或日历${inClosedDialog ? '，位于未打开弹窗内' : ''}）`,
+          fix: '改用项目自定义样式的浮层/日历/按钮控件（保留键盘与 ARIA 语义），仅提交用的原生代理控件需设 tabindex="-1" aria-hidden="true" 并隐藏',
+          box
+        });
+      } else if (NATIVE_STYLE_INPUTS.has(type)) {
+        const app = cs.appearance || cs.webkitAppearance || 'auto';
+        if (app !== 'none') {
+          push({
+            rule: 'check:native-control',
+            severity: 'rough',
+            selector: sel,
+            message: `表单控件 ${type} 仍使用随系统变化的浏览器默认外观（appearance: ${app}${inClosedDialog ? '，位于未打开弹窗内' : ''}）`,
+            fix: '设置 appearance: none 并统一使用项目控件样式，保留原生语义与键盘行为',
+            box
+          });
+        }
+      }
+    }
+  }
 
   const CJK_FALLBACK_RE = /PingFang|Microsoft YaHei|Hiragino|Noto Sans CJK|Source Han|Heiti|SimHei|system-ui|-apple-system/i;
   const all = document.body ? [document.body, ...document.body.querySelectorAll('*')] : [];
@@ -326,21 +369,7 @@
       }
     }
 
-    // 5. Native unstyled form controls.
-    if (!isHiddenProxy && (tag === 'SELECT' || (tag === 'INPUT' && NATIVE_INPUTS.has((el.getAttribute('type') || '').toLowerCase())))) {
-      const app = cs.appearance || cs.webkitAppearance || 'auto';
-      if (app !== 'none') {
-        const type = tag === 'SELECT' ? 'select' : (el.getAttribute('type') || 'input');
-        push({
-          rule: 'check:native-control',
-          severity: 'rough',
-          selector: sel,
-          message: `表单控件 ${type} 仍使用随系统变化的浏览器默认外观（appearance: ${app}）`,
-          fix: '设置 appearance: none 并统一使用项目控件样式，保留原生语义与键盘行为',
-          box: boxOf(rect)
-        });
-      }
-    }
+    // 5. Native unstyled form controls are checked in the dedicated full-DOM pass above (covering closed <dialog> too).
 
     // 6. Control contrast (strict 3:1 for outline-dependent checkables/switches; relaxed for restrained inputs).
     if (isInteractive && !isDisabled(el)) {

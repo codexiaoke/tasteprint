@@ -80,6 +80,29 @@ test('源码硬编码扫描检出新增文件里的硬编码色值与像素，�
     'check:hardcoded-color@app.js:4',
     'check:hardcoded-px@app.js:4'
   ]);
+
+  // Regression: raw native <select> and <input type="date"> in HTML/TSX are flagged, while hidden submit proxies are allowed.
+  const nativeIssues = scanSourceHardcoded([
+    {
+      path: 'modal.html',
+      content: [
+        '<dialog><input type="date" id="d"><select id="s"><option>A</option></select></dialog>',
+        '<select tabindex="-1" aria-hidden="true" hidden><option>A</option></select>',
+        '<input type="text" placeholder="ok">'
+      ].join('\n')
+    },
+    {
+      path: 'Form.tsx',
+      content: [
+        'export const F = () => <><input type="time" /><select aria-hidden={true} tabIndex={-1} /></>;'
+      ].join('\n')
+    }
+  ]);
+  assert.deepEqual(nativeIssues.map(i => `${i.rule}@${i.selector}`), [
+    'check:native-control@modal.html:1',
+    'check:native-control@modal.html:1',
+    'check:native-control@Form.tsx:1'
+  ]);
 });
 
 test('summarizeAudit 按严重度排序、合并重复项并限制最多 10 条', () => {

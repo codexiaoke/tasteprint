@@ -8,6 +8,9 @@ const THEME_FILE = /(?:^|[\\/])(?:theme|tokens)\.(?:css|scss|less|js|mjs|ts|json
 const SCRIPT_FILE = /\.(?:[cm]?js|jsx|tsx|ts)$/i;
 const COLOR_LITERAL = /#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b|\b(?:rgba?|hsla?|oklch)\s*\([^)]+\)/gi;
 const PX_LITERAL = /\b(\d+(?:\.\d+)?)px\b/gi;
+const NATIVE_SELECT_TAG = /<select\b([^>]*)>/gi;
+const NATIVE_POPUP_INPUT_TAG = /<input\b([^>]*\btype\s*=\s*(?:["']?(?:date|time|datetime-local|month|week|color)["']?)[^>]*)>/gi;
+const IS_HIDDEN_PROXY_ATTRS = /(?:\baria-hidden\s*=\s*(?:["']true["']|\{\s*true\s*\}))[\s\S]*(?:\btabindex\s*=\s*(?:["']-1["']|\{\s*-1\s*\})|\btabIndex\s*=\s*(?:["']-1["']|\{\s*-1\s*\}))|(?:\btabindex\s*=\s*(?:["']-1["']|\{\s*-1\s*\})|\btabIndex\s*=\s*(?:["']-1["']|\{\s*-1\s*\}))[\s\S]*(?:\baria-hidden\s*=\s*(?:["']true["']|\{\s*true\s*\}))/i;
 const JS_STYLE_PROP = /\b(?:color|background(?:Color)?|border(?:Top|Right|Bottom|Left)?(?:Color|Width|Radius)?|padding(?:Top|Right|Bottom|Left)?|margin(?:Top|Right|Bottom|Left)?|gap|rowGap|columnGap|fontSize|lineHeight|width|height|minWidth|maxWidth|minHeight|maxHeight|top|right|bottom|left|outline(?:Width|Offset|Color)?|boxShadow)\s*[:=]\s*(?:'([^']*)'|"([^"]*)"|`([^`]*)`)/gi;
 
 function stripComments(source, isHtml, isScript) {
@@ -45,12 +48,40 @@ export function scanSourceHardcoded(files) {
     if (THEME_FILE.test(file.path)) continue;
     const isHtml = /\.html?$/i.test(file.path);
     const isScript = SCRIPT_FILE.test(file.path);
+    const isMarkup = isHtml || /\.[jt]sx$/i.test(file.path);
     const cleaned = stripComments(file.content, isHtml, isScript);
     const lines = cleaned.split('\n');
 
     let inStyle = !isHtml && !isScript;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
+
+      if (isMarkup && !inStyle) {
+        for (const m of line.matchAll(NATIVE_SELECT_TAG)) {
+          if (IS_HIDDEN_PROXY_ATTRS.test(m[1]) || /\bhidden\b/i.test(m[1])) continue;
+          issues.push({
+            rule: 'check:native-control',
+            severity: 'rough',
+            selector: `${file.path}:${i + 1}`,
+            message: '源码中直接使用了原生 <select> 下拉控件（会弹出随系统变化的默认菜单）',
+            fix: '改用自定义样式的下拉浮层组件，仅提交用的原生代理控件需设 tabindex="-1" aria-hidden="true" 并隐藏',
+            box: null
+          });
+        }
+        for (const m of line.matchAll(NATIVE_POPUP_INPUT_TAG)) {
+          if (IS_HIDDEN_PROXY_ATTRS.test(m[1]) || /\bhidden\b/i.test(m[1])) continue;
+          const typeMatch = /\btype\s*=\s*["']?([a-z-]+)["']?/i.exec(m[1]);
+          const typeName = typeMatch ? typeMatch[1].toLowerCase() : 'date';
+          issues.push({
+            rule: 'check:native-control',
+            severity: 'rough',
+            selector: `${file.path}:${i + 1}`,
+            message: `源码中直接使用了原生 <input type="${typeName}"> 控件（会弹出随系统变化的默认选择器）`,
+            fix: '改用自定义样式的日期/时间/取色浮层组件，仅提交用的原生代理控件需设 tabindex="-1" aria-hidden="true" 并隐藏',
+            box: null
+          });
+        }
+      }
       let cssChunk = '';
 
       if (isScript) {
