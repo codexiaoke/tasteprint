@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tasteprint 真人盲选评测</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 24px 48px;
+      background: #FCFCFC;
+      color: #202020;
+      font: 14px/1.6 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .wrap { max-width: 1360px; margin: 0 auto; }
+    header {
+      display: flex; align-items: baseline; justify-content: space-between;
+      gap: 16px; padding-bottom: 14px; border-bottom: 1px solid #CCCCCC; margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    h1 { margin: 0; font-size: 20px; font-weight: 600; }
+    .meta { color: #595959; font-size: 13px; }
+    .card {
+      border: 1px solid #CCCCCC; border-radius: 8px; padding: 16px;
+      margin-bottom: 20px; background: #FFFFFF;
+    }
+    .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+    .card-title { margin: 0; font-size: 16px; font-weight: 600; }
+    .prompt { margin: 0 0 12px; color: #595959; font-size: 13px; }
+    .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    figure {
+      margin: 0; border: 1px solid #DCDCDC; border-radius: 6px; padding: 10px;
+      background: #F7F7F7; display: flex; flex-direction: column; gap: 8px;
+    }
+    figure.chosen { border-color: #202020; background: #EEEEEE; }
+    figcaption { font-size: 13px; font-weight: 500; color: #595959; display: flex; justify-content: space-between; }
+    img { width: 100%; height: auto; display: block; border-radius: 4px; background: #FFFFFF; cursor: zoom-in; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+    button {
+      height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid #BABABA;
+      background: #EEEEEE; color: #202020; font: 500 13px/1 inherit; cursor: pointer;
+    }
+    button:hover { background: #E4E4E4; border-color: #9A9A9A; }
+    button[aria-pressed="true"], button.primary {
+      background: #202020; color: #FFFFFF; border-color: #202020;
+    }
+    input[type="text"] {
+      flex: 1; min-width: 220px; height: 32px; padding: 0 10px; border-radius: 6px;
+      border: 1px solid #BABABA; background: #FFFFFF; color: #202020; font: 13px/1 inherit;
+    }
+    .footer {
+      position: sticky; bottom: 12px; display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 12px 16px; border: 1px solid #BABABA; border-radius: 8px;
+      background: #FFFFFF; box-shadow: 0 4px 16px rgba(0,0,0,.1); flex-wrap: wrap;
+    }
+    textarea {
+      width: 100%; height: 120px; margin-top: 12px; padding: 8px; border: 1px solid #BABABA;
+      border-radius: 6px; font: 12px/1.5 ui-monospace, Menlo, monospace;
+    }
+    dialog { padding: 12px; border: 1px solid #BABABA; border-radius: 10px; max-width: 94vw; max-height: 92vh; }
+    dialog img { max-width: 90vw; max-height: 82vh; width: auto; cursor: zoom-out; }
+    @media (max-width: 820px) { .pair { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1 id="title">Tasteprint 真人盲选评测</h1>
+        <div class="meta">左右顺序已隐藏版本名。请只凭第一眼的精致度与可用性选择你更喜欢的方案（点击图片可放大）。</div>
+      </div>
+      <div class="meta" id="progress">已完成 0 / 0</div>
+    </header>
+    <main id="list"></main>
+    <div class="footer">
+      <span id="status" class="meta">选完后导出 votes.json，再运行 eval.mjs score 揭盲统计。</span>
+      <div style="display:flex;gap:8px;">
+        <button type="button" id="copy">复制结果 JSON</button>
+        <button type="button" id="download" class="primary">下载 votes.json</button>
+      </div>
+    </div>
+    <textarea id="exportBox" hidden readonly aria-label="盲选结果 JSON"></textarea>
+  </div>
+  <dialog id="zoom"><img alt="放大预览"></dialog>
+  <script>
+    const SHEET = /*__TASTEPRINT_BLIND_SHEET__*/null;
+    const state = {};
+
+    function votesPayload() {
+      return SHEET.pairs
+        .filter(p => state[p.pairId] && state[p.pairId].choice)
+        .map(p => ({ pairId: p.pairId, choice: state[p.pairId].choice, note: state[p.pairId].note || '' }));
+    }
+
+    function updateProgress() {
+      const done = votesPayload().length;
+      document.getElementById('progress').textContent = '已完成 ' + done + ' / ' + SHEET.pairs.length;
+    }
+
+    function el(tag, attrs, text) {
+      const node = document.createElement(tag);
+      if (attrs) {
+        for (const [k, v] of Object.entries(attrs)) {
+          if (k === 'className') node.className = v;
+          else node.setAttribute(k, v);
+        }
+      }
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function render() {
+      if (!SHEET || SHEET.kind !== 'tasteprint-blind-sheet') return;
+      document.getElementById('title').textContent = SHEET.title;
+      const list = document.getElementById('list');
+      list.textContent = '';
+
+      for (const p of SHEET.pairs) {
+        const cur = state[p.pairId] || { choice: null, note: '' };
+        const sec = el('section', { className: 'card' });
+
+        const head = el('div', { className: 'card-head' });
+        head.append(
+          el('h2', { className: 'card-title' }, p.pairId + ' · ' + p.taskTitle),
+          el('span', { className: 'meta' }, p.taskId)
+        );
+        sec.append(head);
+
+        if (p.prompt) sec.append(el('p', { className: 'prompt' }, p.prompt));
+
+        const pair = el('div', { className: 'pair' });
+        for (const [side, label, src] of [['left', '左图', p.leftImage], ['right', '右图', p.rightImage]]) {
+          const fig = el('figure', { className: cur.choice === side ? 'chosen' : '' });
+          const cap = el('figcaption');
+          cap.append(el('span', null, label));
+          const img = el('img', { alt: p.pairId + ' ' + label });
+          img.src = src;
+          img.addEventListener('click', () => {
+            const dlg = document.getElementById('zoom');
+            dlg.querySelector('img').src = img.src;
+            dlg.showModal();
+          });
+          fig.append(cap, img);
+          pair.append(fig);
+        }
+        sec.append(pair);
+
+        const controls = el('div', { className: 'controls' });
+        const input = el('input', { type: 'text', placeholder: '可选：一句话理由（如“左边层级更清楚”）' });
+        input.value = cur.note;
+        input.addEventListener('input', e => {
+          const prev = state[p.pairId] || { choice: null, note: '' };
+          state[p.pairId] = { choice: prev.choice, note: e.target.value };
+        });
+
+        for (const [choice, text] of [['left', '左图更好'], ['right', '右图更好'], ['tie', '差不多']]) {
+          const btn = el('button', { type: 'button', 'data-c': choice, 'aria-pressed': String(cur.choice === choice) }, text);
+          btn.addEventListener('click', () => {
+            state[p.pairId] = { choice, note: input.value };
+            render();
+          });
+          controls.append(btn);
+        }
+        controls.append(input);
+        sec.append(controls);
+        list.append(sec);
+      }
+      updateProgress();
+    }
+
+    document.getElementById('zoom').addEventListener('click', e => e.currentTarget.close());
+    document.getElementById('download').addEventListener('click', () => {
+      const json = JSON.stringify(votesPayload(), null, 2) + '\n';
+      const blob = new Blob([json], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'votes.json';
+      a.click();
+      document.getElementById('status').textContent = '已导出 votes.json（共 ' + votesPayload().length + ' 题）。';
+    });
+    document.getElementById('copy').addEventListener('click', () => {
+      const json = JSON.stringify(votesPayload(), null, 2) + '\n';
+      const box = document.getElementById('exportBox');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(json).then(() => {
+          document.getElementById('status').textContent = '已复制结果 JSON。';
+        }).catch(() => { box.hidden = false; box.value = json; box.select(); });
+      } else {
+        box.hidden = false; box.value = json; box.select();
+      }
+    });
+    render();
+  </script>
+</body>
+</html>
