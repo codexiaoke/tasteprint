@@ -127,4 +127,24 @@ test('audit.mjs CLI 输出检查脚本并汇总源码与页面检查结果', t =
   const out = JSON.parse(readFileSync(join(dir, 'summary.json'), 'utf8'));
   assert.equal(out.passed, false);
   assert.equal(out.issues[0].rule, 'check:hardcoded-color');
+
+  // Multi-environment --input merging preserves issues from all viewports/themes without overwriting.
+  writeFileSync(join(dir, 'raw-light.json'), JSON.stringify({
+    kind: 'tasteprint-audit', version: 1, viewport: { width: 1280, height: 800 }, theme: 'light',
+    issues: [{ rule: 'check:text-contrast', severity: 'rough', selector: '.sub', message: '浅色对比不足', fix: '加深' }]
+  }));
+  writeFileSync(join(dir, 'raw-narrow.json'), JSON.stringify({
+    kind: 'tasteprint-audit', version: 1, viewport: { width: 960, height: 720 }, theme: 'dark',
+    issues: [{ rule: 'check:horizontal-scroll', severity: 'blocking', selector: 'html', message: '窄窗横滚', fix: '放宽' }]
+  }));
+  const multi = spawnSync(process.execPath, [
+    cli, '--input', 'raw-light.json', '--input', 'raw-narrow.json'
+  ], { cwd: dir, encoding: 'utf8' });
+  assert.equal(multi.status, 0, multi.stderr);
+  const multiOut = JSON.parse(multi.stdout);
+  assert.equal(multiOut.passed, false);
+  assert.equal(multiOut.environments.length, 2);
+  assert.equal(multiOut.totalFound, 2);
+  assert.equal(multiOut.issues[0].selector, '[960×720 dark] html');
+  assert.equal(multiOut.issues[1].selector, '[1280×800 light] .sub');
 });

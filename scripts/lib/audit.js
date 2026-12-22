@@ -123,15 +123,29 @@ export function scanSourceHardcoded(files) {
 
 /**
  * Deduplicate, sort by severity, and cap at maxIssues (default 10) for concise reporting.
+ * Accepts a single page audit report, an array of multi-viewport/theme reports, or null.
  */
 export function summarizeAudit(report, { sourceIssues = [], maxIssues = 10 } = {}) {
-  if (report && (report.kind !== 'tasteprint-audit' || report.version !== 1)) {
-    throw new TypeError('不是 Tasteprint 检查脚本（第 1 版）的结果');
+  const reports = Array.isArray(report) ? report : (report ? [report] : []);
+  for (const r of reports) {
+    if (!r || r.kind !== 'tasteprint-audit' || r.version !== 1) {
+      throw new TypeError('不是 Tasteprint 检查脚本（第 1 版）的结果');
+    }
   }
   if (!Number.isInteger(maxIssues) || maxIssues < 1) {
     throw new RangeError('maxIssues 必须是正整数');
   }
-  const combined = [...(report?.issues || []), ...sourceIssues];
+  const multi = reports.length > 1;
+  const pageIssues = reports.flatMap(r => {
+    const vp = r.viewport ? `${r.viewport.width}×${r.viewport.height}` : '';
+    const tag = [vp, r.theme || ''].filter(Boolean).join(' ');
+    return (r.issues || []).map(item => (
+      multi && tag
+        ? { ...item, selector: `[${tag}] ${item.selector || 'page'}` }
+        : item
+    ));
+  });
+  const combined = [...pageIssues, ...sourceIssues];
   const deduped = new Map();
 
   for (const item of combined) {
@@ -173,12 +187,14 @@ export function summarizeAudit(report, { sourceIssues = [], maxIssues = 10 } = {
       )
     ];
 
+  const primary = reports[0] || null;
   return {
     kind: 'tasteprint-audit-summary',
     version: 1,
     passed: counts.blocking === 0 && counts.rough === 0,
-    viewport: report?.viewport || null,
-    theme: report?.theme || null,
+    viewport: primary?.viewport || null,
+    theme: primary?.theme || null,
+    ...(multi ? { environments: reports.map(r => ({ viewport: r.viewport || null, theme: r.theme || null })) } : {}),
     counts,
     totalFound: sorted.length,
     truncated: sorted.length > maxIssues,

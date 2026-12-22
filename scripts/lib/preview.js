@@ -80,12 +80,18 @@ export function buildPreviewData(baseline, input = {}, { prefix = 'tp', mode = '
     }
   }
 
+  const initial = { ...knobs, mode, dataState: 'normal' };
+  const initialSig = JSON.stringify([
+    knobs.density, knobs.radius, knobs.neutral, knobs.accent, knobs.contrast, knobs.motion, mode
+  ]);
+
   return {
     kind: 'tasteprint-preview-data',
     version: 1,
     prefix: p,
     radii,
-    initial: { ...knobs, mode, dataState: 'normal' },
+    initialSig,
+    initial,
     maps: { density, radius, motion, palette }
   };
 }

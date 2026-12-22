@@ -17,12 +17,17 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' ? parsed : null;
+      if (!parsed || typeof parsed !== 'object') return null;
+      // When preview-bar.js is regenerated with updated initial knobs, invalidate stale cached knobs while preserving corner.
+      if (DATA.initialSig && parsed._sig !== DATA.initialSig) {
+        return parsed.corner === 'bl' || parsed.corner === 'br' ? { corner: parsed.corner } : null;
+      }
+      return parsed;
     } catch { return null; }
   }
 
   function saveState(s) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch {}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...s, _sig: DATA.initialSig || '' })); } catch {}
   }
 
   let state = { corner: 'br', ...DATA.initial, ...(loadSaved() || {}) };
@@ -152,13 +157,15 @@
     const posCss = state.corner === 'bl' ? 'left:14px;right:auto;' : 'right:14px;left:auto;';
     const swapLabel = state.corner === 'bl' ? '移到右下角' : '移到左下角';
 
+    const swapIcon = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h12M10 2l4 3-4 3M14 11H2M6 8l-4 3 4 3"/></svg>';
+
     shadow.innerHTML = '<style>' +
       ':host{position:fixed;' + posCss + 'bottom:14px;z-index:2147483647;font:12px/1.4 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:' + fg + ';}' +
       '*{box-sizing:border-box;font-family:inherit;}' +
       '.dock{display:inline-flex;align-items:center;height:28px;border-radius:999px;border:1px solid ' + border + ';background:' + bg + ';box-shadow:0 4px 16px rgba(0,0,0,.14);opacity:.92;transition:opacity .15s ease;}' +
       '.dock:hover,.dock:focus-within{opacity:1;}' +
       '.pill{display:inline-flex;align-items:center;height:26px;padding:0 10px 0 12px;border:none;border-radius:999px 0 0 999px;background:transparent;color:' + fg + ';cursor:pointer;font-weight:500;font-size:12px;}' +
-      '.swap{display:inline-flex;align-items:center;justify-content:center;width:24px;height:26px;padding:0;border:none;border-left:1px solid ' + border + ';border-radius:0 999px 999px 0;background:transparent;color:' + muted + ';cursor:pointer;font-size:11px;}' +
+      '.swap{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:none;border-left:1px solid ' + border + ';border-radius:0 999px 999px 0;background:transparent;color:' + muted + ';cursor:pointer;}' +
       '.swap:hover{color:' + fg + ';}' +
       '.panel{width:304px;background:' + bg + ';border:1px solid ' + border + ';border-radius:10px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.22);}' +
       '.head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px;font-weight:600;font-size:12.5px;}' +
@@ -178,7 +185,7 @@
       '</style>' +
       (open ? (
         '<div class="panel" role="dialog" aria-label="Tasteprint 样式调参">' +
-          '<div class="head"><span>调样式（交付不带走）</span><span class="head-acts"><button type="button" class="close" data-act="swap" title="' + swapLabel + '">' + (state.corner === 'bl' ? '移到右侧' : '移到左侧') + '</button><button type="button" class="close" data-act="toggle">收起</button></span></div>' +
+          '<div class="head"><span>调样式</span><span class="head-acts"><button type="button" class="close" data-act="swap" title="' + swapLabel + '">' + (state.corner === 'bl' ? '移到右侧' : '移到左侧') + '</button><button type="button" class="close" data-act="toggle">收起</button></span></div>' +
           rowHtml('主题', 'mode', [['light', '浅色'], ['dark', '深色']]) +
           rowHtml('疏密', 'density', [['compact', '紧凑'], ['standard', '标准'], ['comfortable', '宽松']]) +
           rowHtml('圆角', 'radius', radiiOpts) +
@@ -193,7 +200,7 @@
           (toastText ? '<div class="toast">' + toastText + '</div>' : '') +
           '<textarea hidden readonly aria-label="设定摘要"></textarea>' +
         '</div>'
-      ) : '<div class="dock"><button type="button" class="pill" data-act="toggle">调样式</button><button type="button" class="swap" data-act="swap" aria-label="' + swapLabel + '" title="' + swapLabel + '">⇄</button></div>');
+      ) : '<div class="dock"><button type="button" class="pill" data-act="toggle">调样式</button><button type="button" class="swap" data-act="swap" aria-label="' + swapLabel + '" title="' + swapLabel + '">' + swapIcon + '</button></div>');
 
     fallbackBox = shadow.querySelector('textarea');
     shadow.querySelectorAll('button[data-k]').forEach(btn => {

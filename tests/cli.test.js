@@ -51,4 +51,14 @@ test('命令行出错时用中文写入标准错误，非零退出且不覆盖�
     assert.equal(result.stdout, '');
   }
   assert.equal(readFileSync(join(cwd, 'out.css'), 'utf8'), '原内容');
+
+  // --no-overwrite protects existing project files like DESIGN.md from silent overwrite.
+  writeFileSync(join(cwd, 'DESIGN.md'), '已有设计文档');
+  const blocked = run(cwd, '--format', 'design-md', '--output', 'DESIGN.md', '--no-overwrite');
+  assert.notEqual(blocked.status, 0);
+  assert.match(blocked.stderr, /已存在/);
+  assert.equal(readFileSync(join(cwd, 'DESIGN.md'), 'utf8'), '已有设计文档');
+  const fresh = run(cwd, '--format', 'design-md', '--output', 'NEW-DESIGN.md', '--no-overwrite');
+  assert.equal(fresh.status, 0, fresh.stderr);
+  assert.match(readFileSync(join(cwd, 'NEW-DESIGN.md'), 'utf8'), /项目设计系统/);
 });
