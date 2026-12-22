@@ -76,5 +76,5 @@ node "$SKILL_DIR/scripts/taste.mjs" revoke --id D001 --reason "用户不再偏�
 用户明确认可方向后：
 
 1. 更新 `.tasteprint/direction.md`，按[决策记录模板](../templates/docs/decisions.md)写 `.tasteprint/decisions.md`；
-2. 走参考快路径的，补做[学参考第 5 节](learn-reference.md#5-参考总结与技巧入库)；
+2. 走参考快路径的，补做[学参考第 5 节](learn-reference.md#5-深度拆解与技巧入库)；
 3. 进入[交付与验收](deliver.md)。用户只想先定方向时，停在这里。

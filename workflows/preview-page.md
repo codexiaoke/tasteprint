@@ -61,20 +61,21 @@ node "$SKILL_DIR/scripts/preview-bar.mjs" --input .tasteprint/knobs.json --prefi
 node "$SKILL_DIR/scripts/techniques.mjs" search --query "<页面类型或问题>" [--device desktop|web|mobile|all]
 ```
 
-- 动手写代码前，先读 `"$SKILL_DIR/baseline/samples/base.css"` 和 `"$SKILL_DIR/baseline/samples/controls.js"`，直接复用或改造其中的锚定下拉（`selectControl`）、锚定日历（`dateControl`）、滑动分段（`segmentedControl`）、轻提示与撤销（`showToast`）、行内校验（`bindFormValidation`）和列表项过渡（`animateInsert` / `animateRemove`），不要在单文件里从零手搓简化替代品。
-- 层级、分组、密度、排版和图标按[组合规则](../baseline/principles.md)。
+- 动手写代码前，先读[大厂设计工艺参考](../baseline/craft-playbook.md)、`"$SKILL_DIR/baseline/samples/base.css"` 和 `"$SKILL_DIR/baseline/samples/controls.js"`，直接复用或改造其中的右侧滑出检视抽屉（`dialog.drawer`）、锚定下拉（`selectControl`）、锚定日历（`dateControl`）、滑动分段（`segmentedControl`）、轻提示与撤销（`showToast`）、行内校验（`bindFormValidation`）和列表项过渡（`animateInsert` / `animateRemove`），不要在单文件里从零手搓简化替代品。
+- 层级、分组、密度、排版和图标按[组合规则](../baseline/principles.md)，质感、直接操作与反套路按[大厂设计工艺参考](../baseline/craft-playbook.md)。
 - 用真实业务文案，不用“示例标题”或 Lorem ipsum。
 - 默认用纯 HTML/CSS/JS，双击即开，保持代码清晰可读，不要压缩成单行 CSS 凑合写。项目已装或用户指定了组件库时，不设计该库做不到的样式。
-- **样板自查**：把文案换成另一个产品，页面仍然成立，就说明布局没有围绕本产品的高频任务，重排。有参考时，确认用户点名喜欢的特征在首屏看得到。
+- **样板自查**：把文案换成另一个产品，页面仍然成立，或仍是“顶部大统计卡 + 后台表格 + 居中表单弹窗”默认套路，就重排。有参考时，确认用户点名喜欢的特征在首屏看得到。
 
 ## 4. 实现标准
 
 本节是样式接入、动效、悬停、对齐和控件实现的唯一定义，试用页与交付物都遵守；交付时把 `--tp-` 换成项目前缀。
 
-### 4.1 底色与变量
+### 4.1 底色、变量与浏览器表面
 
 - `html, body` 显式设置 `background: var(--tp-canvas); color: var(--tp-text);`，否则深色模式会漏出浏览器的白色底。
 - 颜色、字号、圆角、间距、控件高度、动效时长与缓动只引用主题变量，不写 `#hex`、颜色关键词（如 `white`、`black`）以及 `px` / `rem` 字面量（`0`、`1px` 边框和 `2px` 焦点环除外）。
+- 用主题变量统一浏览器默认表面：`::selection`（`--tp-accent-fill-active` / `--tp-accent-text-strong`）、`input, textarea` 的 `caret-color: var(--tp-accent-solid)`、柔和细滚动条（`scrollbar-width: thin; scrollbar-color: var(--tp-border) transparent`）与数值 `font-variant-numeric: tabular-nums`。
 
 ### 4.2 动效与按压手感
 
@@ -92,11 +93,12 @@ node "$SKILL_DIR/scripts/techniques.mjs" search --query "<页面类型或问题>
 - **禁止整块重建杀掉过渡**：切换筛选、拨动开关、增删单条记录时，不要每次用 `innerHTML` / `replaceChildren` 把整个列表清空重画。局部更新对应节点，新增/删除用 `animateInsert` / `animateRemove`，整体视图切换可用 `document.startViewTransition`（需做特性与减少动效判断）。
 - **减少动态效果**：`prefers-reduced-motion: reduce` 时全部归零。`theme.css` 已把两个时长置 0、按压缩放置 1，所以只能用变量；另写的 `animation` 要在该媒体查询里关闭。
 
-### 4.3 悬停与选中
+### 4.3 悬停、焦点与选中
 
 - 通用悬停底色只给有底色或描边的按钮：写在 `.btn` 这类类名上，不写 `button:hover`。
 - 下划线 Tab 悬停只变文字色或下划线色，不出现底色块。
-- 纯图标按钮和透明操作项单独定义悬停：要么只变图标色，要么用带圆角、四周留足内边距的浅底，不能是紧贴图形的灰方块。
+- 纯图标按钮和透明操作项默认 `--tp-text-muted`，悬停只平滑提亮为 `--tp-text`（不要冒出紧贴图形的灰方块）。
+- 校验出错的输入框（`[aria-invalid="true"]`）获得焦点时，焦点环同步改为 `--tp-danger-solid`，禁止出现红框套蓝/绿焦点环的双色套框。
 - 选中态与悬停态能一眼区分，选中项悬停时不丢失选中样式。
 
 ### 4.4 对齐
@@ -115,17 +117,18 @@ node "$SKILL_DIR/scripts/techniques.mjs" search --query "<页面类型或问题>
 
 **同样禁止退化**：不能为了避开上述控件，让用户在普通文本框里手敲 `YYYY-MM-DD` 或选项名。必须做成能点选的控件：
 
-- **下拉**：触发按钮加锚定在旁的自绘列表浮层（`popover`）；方向键移动、Enter 选中、Esc 关闭。
-- **日期、时间**：触发按钮加锚定在旁的自绘日历或时间浮层（`popover`）；能切换月份，标出今天和已选值，方向键可移动。禁止用居中模态 `<dialog>` 充当日期/下拉选择器（容易与表单弹窗叠层）。可以额外支持键入，但不能只有键入。
+- **编辑与详情入口**：优先采用右侧滑出检视抽屉（`dialog.drawer`）或行内展开编辑，保留列表上下文；居中模态只用于需要阻断的新建或危险确认。
+- **下拉**：触发按钮加紧贴正下方左对齐的锚定自绘浮层（`popover`，`top: anchor(bottom); left: anchor(left)`）；方向键移动、Enter 选中、Esc 关闭。
+- **日期、时间**：触发按钮加紧贴正下方左对齐的锚定自绘日历浮层（`popover`，底部放不下时再垂直翻到上方），绝不能脱离触发器飘到弹窗外侧半空，也禁止用第二个居中模态 `<dialog>` 叠层；能切换月份，标出今天和已选值，方向键可移动。可以额外支持键入，但不能只有键入。
 - **文件**：自绘按钮触发隐藏的原生输入，并显示已选文件名。
 - **表单校验与悬停提示**：所有含校验约束的 `<form>` 必须设 `novalidate`，改用字段下方的项目样式行内报错（可复用 `bindFormValidation`），禁止弹出随系统变化的浏览器原生气泡；交互按钮不靠原生 `title` 属性做悬停提示（仅截断省略文字的全文提示除外）。
-- 所有浮层：点外部或按 Esc 关闭，关闭后焦点回到触发按钮，靠近窗口边缘时不被裁切。
+- 所有浮层：点外部或按 Esc 只关当前浮层（不连带关掉外层抽屉/弹窗），关闭后焦点回到触发按钮，靠近窗口边缘时不被裁切。
 
 仅用于提交的隐藏原生控件，同时设 `tabindex="-1"`、`aria-hidden="true"` 并在视觉上隐藏。
 
 ### 4.6 交互
 
-- 看起来能点的都能点：侧栏、Tab、分段筛选能切换，菜单与弹窗能开合，带排序箭头等可操作提示的表头/条目必须真正可点；做不出反应的入口和装饰符号不要放。
+- 看起来能点的都能点：侧栏、Tab、分段筛选能切换，菜单与弹窗/抽屉能开合，画在屏上的 7 天时间条、汇总标签、排序箭头等数据组件都必须真实可点并联动列表；只用来填空白、点不动的静态圆环图或装饰图标直接删掉。
 - **操作反馈与撤销**：新建、保存、删除等变更必须给出非阻塞轻提示条（`role="status"`，可复用 `showToast`），删除等破坏性操作提供「撤销」按钮，而不是静默改完或直接清空重画。
 
 ### 4.7 状态钩子（做超长内容或空状态时）

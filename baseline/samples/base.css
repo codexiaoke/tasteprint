@@ -1,8 +1,17 @@
 * { box-sizing: border-box; }
 
-html { height: 100%; color-scheme: light dark; background: var(--tp-canvas); color: var(--tp-text); }
+html {
+  height: 100%;
+  color-scheme: light dark;
+  background: var(--tp-canvas);
+  color: var(--tp-text);
+  scrollbar-width: thin;
+  scrollbar-color: var(--tp-border) transparent;
+}
 html[data-theme="light"] { color-scheme: light; }
 html[data-theme="dark"] { color-scheme: dark; }
+::selection { background: var(--tp-accent-fill-active); color: var(--tp-accent-text-strong); }
+input, textarea { caret-color: var(--tp-accent-solid); }
 
 body {
   margin: 0;
@@ -100,6 +109,7 @@ button:disabled { cursor: not-allowed; background: var(--tp-surface-subtle); }
 .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--tp-space-2); font-weight: var(--tp-font-weight-action); }
 .field :is(input, textarea) { width: 100%; font-weight: var(--tp-font-weight-body); }
 [aria-invalid="true"] { border-color: var(--tp-danger-solid); }
+[aria-invalid="true"]:focus-visible { outline-color: var(--tp-danger-solid); }
 .field-error { color: var(--tp-danger-text); font-size: var(--tp-font-size-auxiliary); font-weight: var(--tp-font-weight-body); }
 textarea { display: block; resize: none; field-sizing: content; }
 
@@ -318,7 +328,7 @@ header .actions { margin-left: auto; gap: var(--tp-space-4); }
   position-anchor: --picker;
   inset: auto;
   top: anchor(bottom);
-  right: anchor(right);
+  left: anchor(left);
   position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
   margin: var(--tp-space-2) 0;
   min-width: anchor-size(width);
@@ -368,6 +378,16 @@ dialog {
   padding: var(--tp-space-6);
   border-radius: var(--tp-radius-xl);
   box-shadow: var(--tp-shadow-dialog);
+}
+dialog.drawer {
+  margin: 0 0 0 auto;
+  height: 100%;
+  max-height: none;
+  width: min(100%, calc(9 * var(--tp-space-12)));
+  border: none;
+  border-left: var(--tp-border-width) solid var(--tp-separator);
+  border-radius: 0;
+  overflow: auto;
 }
 dialog h2 { font-size: var(--tp-font-size-heading-md); margin-bottom: var(--tp-space-5); }
 dialog::backdrop { background: light-dark(var(--tp-text), var(--tp-canvas)); opacity: .2; }
@@ -435,6 +455,7 @@ dialog::backdrop { background: light-dark(var(--tp-text), var(--tp-canvas)); opa
   }
   .menu:not(:popover-open) { transform: translateY(calc(-1 * var(--tp-space-1))); }
   dialog:not([open]) { opacity: 0; transform: translateY(var(--tp-space-1)); }
+  dialog.drawer:not([open]) { opacity: 0; transform: translateX(var(--tp-space-8)); }
   dialog::backdrop {
     transition: opacity var(--tp-duration-overlay) var(--tp-ease-enter),
       display var(--tp-duration-overlay) allow-discrete,
@@ -446,6 +467,9 @@ dialog::backdrop { background: light-dark(var(--tp-text), var(--tp-canvas)); opa
   }
   dialog[open] {
     @starting-style { opacity: 0; transform: translateY(var(--tp-space-1)); }
+  }
+  dialog.drawer[open] {
+    @starting-style { opacity: 0; transform: translateX(var(--tp-space-8)); }
   }
   dialog[open]::backdrop {
     @starting-style { opacity: 0; }

@@ -172,15 +172,15 @@
       '.pill{display:inline-flex;align-items:center;height:26px;padding:0 10px 0 12px;border:none;border-radius:999px 0 0 999px;background:transparent;color:' + fg + ';cursor:pointer;font-weight:500;font-size:12px;}' +
       '.swap{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:none;border-left:1px solid ' + border + ';border-radius:0 999px 999px 0;background:transparent;color:' + muted + ';cursor:pointer;}' +
       '.swap:hover{color:' + fg + ';}' +
-      '.panel{width:304px;background:' + bg + ';border:1px solid ' + border + ';border-radius:10px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.22);}' +
+      '.panel{width:336px;background:' + bg + ';border:1px solid ' + border + ';border-radius:10px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.22);}' +
       '.head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px;font-weight:600;font-size:12.5px;}' +
       '.head-acts{display:inline-flex;align-items:center;gap:4px;}' +
       '.close{border:none;background:transparent;color:' + muted + ';cursor:pointer;padding:2px 6px;border-radius:4px;font-size:11.5px;}' +
       '.close:hover{color:' + fg + ';}' +
       '.row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;}' +
       '.lbl{color:' + muted + ';white-space:nowrap;font-size:11.5px;}' +
-      '.grp{display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end;}' +
-      'button[data-k]{height:24px;padding:0 7px;border-radius:5px;border:1px solid ' + border + ';background:transparent;color:' + fg + ';cursor:pointer;font-size:11.5px;}' +
+      '.grp{display:flex;gap:3px;flex-wrap:nowrap;justify-content:flex-end;}' +
+      'button[data-k]{height:24px;padding:0 6px;border-radius:5px;border:1px solid ' + border + ';background:transparent;color:' + fg + ';cursor:pointer;font-size:11.5px;white-space:nowrap;}' +
       'button[aria-pressed="true"]{background:' + activeBg + ';color:' + activeFg + ';border-color:' + activeBg + ';}' +
       '.foot{display:flex;gap:6px;margin-top:10px;padding-top:9px;border-top:1px solid ' + border + ';}' +
       '.act{flex:1;height:28px;border-radius:6px;border:1px solid ' + border + ';background:transparent;color:' + fg + ';cursor:pointer;font-weight:500;font-size:12px;}' +

@@ -3,16 +3,18 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
-  addTechniques, parseTechniquesJsonl, renderReuseMarkdown, renderTechniquesMarkdown, searchTechniques
+  addTechniques, mergeSeedTechniques, parseTechniquesJsonl, renderReuseMarkdown, renderTechniquesMarkdown, searchTechniques
 } from './lib/store.js';
+
+const SEED_FILE = new URL('../baseline/techniques-seed.json', import.meta.url);
 
 const usage = `用法：
   node scripts/techniques.mjs add --input 技巧.json [--home ~/.tasteprint]
       添加 1～3 条技巧（自动查重、编号并同步更新 techniques.md 与 reuse.md）。
-  node scripts/techniques.mjs search [--query 关键词] [--device desktop|web|mobile|all] [--home ~/.tasteprint]
-      按问题或关键词检索已有技巧。
-  node scripts/techniques.mjs list [--home ~/.tasteprint]
-      列出当前全部技巧。`;
+  node scripts/techniques.mjs search [--query 关键词] [--device desktop|web|mobile|all] [--no-builtin] [--home ~/.tasteprint]
+      按问题或关键词检索技巧（默认合并用户已攒技巧与内置大厂工艺技巧库）。
+  node scripts/techniques.mjs list [--all] [--home ~/.tasteprint]
+      列出当前技巧（默认仅列用户已攒技巧，加 --all 同时含内置大厂技巧）。`;
 
 function readJson(file) {
   let source;
@@ -34,6 +36,16 @@ function loadItems(home) {
   return parseTechniquesJsonl(readFileSync(file, 'utf8'));
 }
 
+function loadSeedItems() {
+  if (!existsSync(SEED_FILE)) return [];
+  try {
+    const parsed = JSON.parse(readFileSync(SEED_FILE, 'utf8'));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function saveItems(home, items) {
   mkdirSync(home, { recursive: true });
   const jsonl = items.map(item => JSON.stringify(item)).join('\n') + (items.length ? '\n' : '');
@@ -52,6 +64,8 @@ function main() {
         input: { type: 'string' },
         query: { type: 'string', default: '' },
         device: { type: 'string' },
+        'no-builtin': { type: 'boolean', default: false },
+        all: { type: 'boolean', default: false },
         home: { type: 'string', default: join(homedir(), '.tasteprint') },
         help: { type: 'boolean', short: 'h' }
       }
@@ -73,12 +87,14 @@ function main() {
     return;
   }
   if (cmd === 'search') {
-    const found = searchTechniques(items, values.query, { device: values.device || null });
+    const pool = values['no-builtin'] ? items : mergeSeedTechniques(items, loadSeedItems());
+    const found = searchTechniques(pool, values.query, { device: values.device || null });
     process.stdout.write(JSON.stringify(found, null, 2) + '\n');
     return;
   }
   if (cmd === 'list') {
-    process.stdout.write(JSON.stringify(items, null, 2) + '\n');
+    const out = values.all ? mergeSeedTechniques(items, loadSeedItems()) : items;
+    process.stdout.write(JSON.stringify(out, null, 2) + '\n');
     return;
   }
   throw new Error(`未知命令：${cmd}\n` + usage);

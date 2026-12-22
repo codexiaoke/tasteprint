@@ -43,12 +43,16 @@ export function normalizeTechnique(input) {
   if (!DEVICES.has(device)) {
     throw new TypeError('device 必须为 desktop、web、mobile 或 all 之一');
   }
+  const tags = Array.isArray(input.tags)
+    ? [...new Set(input.tags.filter(t => typeof t === 'string' && t.trim()).map(t => t.trim()))]
+    : undefined;
   return {
     problem: cleanText(input.problem, 'problem'),
     technique: cleanText(input.technique, 'technique'),
     scope: cleanText(input.scope, 'scope'),
     source: cleanText(input.source, 'source'),
-    device
+    device,
+    ...(tags && tags.length ? { tags } : {})
   };
 }
 
@@ -103,25 +107,49 @@ export function addTechniques(existing, candidates, { maxPerBatch = 3 } = {}) {
   return { added, skipped, items };
 }
 
+export function mergeSeedTechniques(userItems, seedItems = []) {
+  const merged = userItems.map(item => ({ ...item, builtin: false }));
+  for (const seed of seedItems) {
+    if (!seed || typeof seed !== 'object') continue;
+    const dup = merged.find(u =>
+      similarity(u.technique, seed.technique || '') >= 0.65 ||
+      (similarity(u.problem, seed.problem || '') >= 0.7 && similarity(u.technique, seed.technique || '') >= 0.45)
+    );
+    if (!dup) merged.push({ ...seed, builtin: true });
+  }
+  return merged;
+}
+
 export function searchTechniques(items, query, { device = null, limit = 10 } = {}) {
+  const filtered = items.filter(item => !device || item.device === device || item.device === 'all');
   if (typeof query !== 'string' || !query.trim()) {
-    const list = device ? items.filter(i => i.device === device || i.device === 'all') : items;
-    return list.slice(0, limit);
+    return filtered.slice(0, limit);
   }
   const q = query.trim().toLowerCase();
+  const qParts = q.split(/\s+/).filter(Boolean);
   const qTokens = tokensOf(q);
-  return items
-    .filter(item => !device || item.device === device || item.device === 'all')
+  return filtered
     .map(item => {
-      const hay = `${item.problem} ${item.technique} ${item.scope} ${item.source}`.toLowerCase();
+      const tags = Array.isArray(item.tags) ? item.tags.join(' ') : '';
+      const hay = `${item.problem} ${item.technique} ${item.scope} ${item.source} ${tags}`.toLowerCase();
       let score = 0;
-      if (hay.includes(q)) score += 3;
+      if (hay.includes(q)) score += 4;
+      for (const part of qParts) {
+        if (part.length >= 2 && tags.toLowerCase().includes(part)) score += 3;
+        else if (part.length >= 2 && hay.includes(part)) score += 1.5;
+      }
       const hTokens = tokensOf(hay);
       for (const t of qTokens) if (hTokens.has(t)) score += 1;
+      // Slightly prefer user-learned techniques over built-in seed entries when both match.
+      if (score > 0 && !item.builtin) score += 0.5;
       return { item, score };
     })
     .filter(r => r.score > 0)
-    .sort((a, b) => b.score - a.score || (a.item.id < b.item.id ? -1 : 1))
+    .sort((a, b) =>
+      b.score - a.score ||
+      Number(Boolean(a.item.builtin)) - Number(Boolean(b.item.builtin)) ||
+      (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0)
+    )
     .slice(0, limit)
     .map(r => r.item);
 }

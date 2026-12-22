@@ -72,25 +72,35 @@ node "$SKILL_DIR/scripts/reference.mjs" \
 
 照着做页面时，到这里就进入[试用页面](preview-page.md)。
 
-## 5. 参考总结与技巧入库
+## 5. 深度拆解与技巧入库
 
-1. 按[参考总结模板](../templates/docs/reference-card.md)写 `~/.tasteprint/references/<编号>/card.md`。
-2. 提炼 1～3 条可复用的结构技巧，存为同目录的 `tips.json`。没有就不写；“用白底”“加圆角”不算技巧。
-   ```json
-   [
-     {
-       "problem": "列表行操作太多，盖住标题",
-       "technique": "行尾预留固定宽度，操作在悬停或键盘聚焦时显示",
-       "scope": "密集列表",
-       "source": "codex-1",
-       "device": "desktop"
-     }
-   ]
-   ```
-   `device` 可选 `desktop`、`web`、`mobile`、`all`。入库会自动查重，且不影响个人偏好：
-   ```sh
-   node "$SKILL_DIR/scripts/techniques.mjs" add --input "$HOME/.tasteprint/references/<编号>/tips.json"
-   ```
+不要停在 6 个旋钮。按[参考总结模板](../templates/docs/reference-card.md)写 `~/.tasteprint/references/<编号>/card.md`，必须拆透 5 件事：
+- **表面与材质配方**：画布/侧栏/面板/浮层怎么拉开层次，浅色怎么托起内容面，深色怎么用细边勾勒；
+- **信息与排版节奏**：主数字/标题与次要信息怎么拉大字阶差，哪些冗余列被合并或删掉；
+- **标志性交互范式**：查看/编辑怎么避免打断式居中弹窗（行内编辑、右侧抽屉、锚定弹层、联动筛选）；
+- **微质感细节**：悬停、按压、校验、反馈撤销、浏览器表面处理；
+- **大厂刻意没放的东西**：哪些常见模板元素被克制地拿掉了。
+
+提炼 1～3 条**可直接复用于代码的**结构或交互技巧，存为同目录的 `tips.json`。每条必须写清“替代了什么平庸做法 + 具体结构/交互/CSS 做法”，并附检索标签 `tags`；“用白底”“加圆角”“留白充足”这类空话不算技巧：
+
+```json
+[
+  {
+    "problem": "查看或编辑单条记录总弹居中模态窗，打断上下文且易与日历浮层叠层",
+    "technique": "点击列表行从右侧滑出检视抽屉（dialog.drawer），保留左侧列表视野并允许直接切换条目，日历 popover 紧贴输入框下方左对齐展开",
+    "scope": "列表详情与订阅、任务编辑",
+    "source": "linear-1",
+    "device": "desktop",
+    "tags": ["抽屉", "编辑", "弹窗", "日历", "直接操作"]
+  }
+]
+```
+
+`device` 可选 `desktop`、`web`、`mobile`、`all`。入库会自动查重，且不影响个人偏好：
+
+```sh
+node "$SKILL_DIR/scripts/techniques.mjs" add --input "$HOME/.tasteprint/references/<编号>/tips.json"
+```
 
 ## 6. 对照展板
 

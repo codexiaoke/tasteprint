@@ -48,7 +48,7 @@ node "$SKILL_DIR/scripts/batch-learn.mjs" next
 
 1. **判断类型**：真实产品界面 `product`、营销页面 `marketing`、概念图 `concept`。重复图和没有界面内容的海报直接标为跳过。概念图只取能落地的局部做法。
 2. **拆解**：按[学参考](learn-reference.md)第 3、4 节采集，记录间距、字号、模块大小；学结构，不学配色。
-3. **入库**：按[学参考第 5 节](learn-reference.md#5-参考总结与技巧入库)写 `tips.json` 并入库，`card.md` 可以从简。没有新招数就不入库。
+3. **入库**：按[学参考第 5 节](learn-reference.md#5-深度拆解与技巧入库)写 `tips.json` 并入库，`card.md` 可以从简。没有新招数就不入库。
 4. **立即记进度**，再处理下一项：
 
 ```sh
