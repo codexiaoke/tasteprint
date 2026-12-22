@@ -1,77 +1,69 @@
-# 自写 React 组件与独立组件库工程模板
+# 自写组件与组件库模板
 
-参照 Nibferry 的工程组织方式提炼，**不复制其源码，也不要求交付物引入 Nibferry**。按这套规范，既可以把组件直接放进用户现有项目，也可以建一个可独立发布、多项目共用的组件库工程。
+以 React 为例；其他框架沿用同样的分组、单组件目录和样式隔离，换成该框架的写法。只生成试用页实际用到的组件。
 
-> 铁律：**只生成确认过的试用页实际用到的组件**，绝不预先硬塞几十个用不上的部件；正式交付绝不带入 `preview-bar.js` 和临时全局标签样式。
+## 1. 分组（两条路径共用）
 
----
-
-## 一、按能力分组（两种交付共用）
-
-| 目录分组 | 放什么组件 |
+| 目录 | 放什么 |
 |---|---|
-| `theme/` | 主题变量文件（由 `scripts/tokens.mjs --format css --prefix <项目简称>` 生成，集中管理颜色/尺寸/动效） |
-| `components/layout/` | 工作区容器、侧栏、分栏手柄、Stack、Inline、ScrollArea |
-| `components/input/` | Button、Input、Textarea、Field、Switch、Checkbox |
+| `theme/` | 脚本生成的主题变量与参数文件，不手改 |
+| `components/layout/` | 工作区容器、侧栏、分栏手柄、滚动区 |
+| `components/input/` | 按钮、输入框、字段、下拉、日期、开关、复选框 |
 | `components/navigation/` | 导航项、标签页、面包屑 |
-| `components/menu/` | DropdownMenu、ContextMenu、MenuItem、MenuSeparator |
-| `components/feedback/` | EmptyState、Alert、Toast、Spinner、Skeleton |
-| `components/display/` | Tag、Table、Badge 等纯展示部件 |
-| `components/<产品特有>/` | 如 `conversation/`（消息、输入框、审批操作）——只保留纯 UI 结构，业务数据和请求留在调用方 |
+| `components/menu/` | 下拉菜单、右键菜单 |
+| `components/feedback/` | 弹窗、空状态、提示、加载占位 |
+| `components/display/` | 标签、表格等展示部件 |
+| `components/<产品特有>/` | 如 `conversation/` 的消息、发送栏；业务数据和请求留给调用方 |
 
-### 单个组件自包含规范
+## 2. 单个组件
 
-每个组件独占一个目录，例如 `components/input/Button/`：
-- `Button.tsx`：组件实现，只接收清晰属性和回调，不写死业务文案；
-- `Button.css`：只用 `.{prefix}-*` 类名和 `var(--{prefix}-*)` 语义变量，绝不污染全局；
-- `README.md`：最小导入用例、属性表、消费的语义变量及键盘焦点行为。
+一个组件一个目录，如 `components/input/Button/`：
 
-### 交互底层选择（动手前问用户）
+- `Button.tsx`：只接收属性和回调，不写死业务文案；
+- `Button.css`：只用 `.<前缀>-*` 类名和 `var(--<前缀>-*)` 变量，不写裸标签选择器；
+- `README.md`：最小用例、属性表、键盘行为。
 
-遇到菜单、下拉、弹窗、Tooltip 这类需要复杂键盘导航、焦点陷阱和碰撞定位的部件时，先由用户决定：
-- **纯手写（零额外依赖）**：保留原生语义（如 `<dialog>`、`popover`）与基本键盘支持，无第三方包；
-- **引入开源无样式底层**（如 Radix Primitives / Floating UI）：交互更稳，提前列出要安装的包名，经用户同意再安装。
+动效、悬停、对齐和控件遵守[实现标准](../../workflows/preview-page.md#4-实现标准)。
 
----
+菜单、下拉、弹窗、提示浮层的交互底层，按用户在交付第 1 步的选择：
 
-## 二、路径 A：放进现有项目
+- **自己写**：用 `<dialog>`、`popover` 等原生能力，补齐键盘与焦点处理，不加依赖；
+- **装工具包**（如 Radix Primitives、Floating UI）：先列出包名，用户同意后再安装。
 
-1. **目录与前缀**：项目已有 `src/components/ui/` 就顺着放，否则默认建议 `src/ui/`；样式变量前缀改用项目简称（如 `--mychat-*`），先让用户确认一句。
-2. **目录树**：
-   ```text
-   src/ui/
-   ├── index.ts                 # 统一导出已交付组件
-   ├── theme/
-   │   ├── theme.css            # scripts/tokens.mjs --format css --prefix <简称> 生成
-   │   └── tokens.json          # 完整设计参数快照
-   └── components/
-       └── <分组>/<组件名>/
-   ```
-3. **改造旧页面的安全四步法**（不破坏已有功能、不动未提交修改）：
-   - **① 查硬编码**：找出目标旧页面里写死的颜色和像素值；
-   - **② 映射角色**：把旧值逐一对应到新的 `--<简称>-*` 语义变量或新建组件；
-   - **③ 分批替换**：一次只改一个页面或一个区域，保持项目随时可编译运行；
-   - **④ 跑检查**：每替换完一块，跑 `audit-page.js` 并与试用页对照。
-4. **附带专属技能**：按[项目专属 UI 指导技能模板](../docs/project-ui-skill.md)生成 `.agents/skills/<项目>-ui/SKILL.md`（或用户指定的宿主目录）。
-
----
-
-## 三、路径 B：单独做组件库
-
-在用户确认的独立目录新建工程，完全隔离现有业务代码：
+## 路径 A：放进现有项目
 
 ```text
-<库名>/
-├── package.json                 # name、exports（.、./styles.css、./theme）、files（含 skills/）
-├── DESIGN.md                    # 兼容 Google DESIGN.md 的双层设计说明
-├── llms.txt                     # 给 AI 快速索引的组件清单一览（含精确导入与用途）
-├── skills/<库名>-ui/SKILL.md    # 随包附带的 AI 使用指导技能
-├── src/
-│   ├── index.ts
-│   ├── theme/                   # theme.css + tokens.json + theme.ts
-│   └── components/<分组>/<组件名>/
-├── preview/                     # 可直接运行的组件与确认页预览
-└── tests/                       # 主题变量与核心交互基础测试
+<UI目录>/
+├── index.ts              # 统一导出
+├── theme/
+│   ├── theme.css
+│   └── tokens.json
+└── components/<分组>/<组件名>/
 ```
 
-- 组件库打包和安装命令必须先征得用户同意再执行，不替用户发布或推送。
+用户同意改造旧页面时，按顺序做：
+
+1. **查**：找出目标页面里写死的颜色和像素；
+2. **映射**：逐个对应到 `--<前缀>-*` 变量或新组件；
+3. **分批换**：一次只改一个页面或区域，保持项目随时能运行；
+4. **检查**：每换完一块，按[检查与评审](../../workflows/check-and-review.md)检查，并与试用页对照。
+
+## 路径 B：单独做组件库
+
+在用户确认的独立目录新建工程：
+
+```text
+<库目录>/
+├── package.json                   # name、exports（.、./styles.css、./theme）、files（含 skills/）
+├── DESIGN.md
+├── llms.txt                       # 组件清单：导入语句与用途
+├── skills/<库名>-ui/SKILL.md      # 用户同意时生成
+├── src/
+│   ├── index.ts
+│   ├── theme/                     # theme.css、tokens.json、theme.ts
+│   └── components/<分组>/<组件名>/
+├── preview/                       # 可运行的组件预览与确认页
+└── tests/                         # 主题变量与核心交互的基础测试
+```
+
+安装依赖和打包前先征得用户同意，不替用户发布或推送。

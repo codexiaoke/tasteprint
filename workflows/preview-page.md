@@ -1,54 +1,139 @@
-# 试用页面（可点、可调样式、零污染项目）
+# 试用页面
 
-在学完参考（或明确产品简报）后，搭建 1～2 屏能真实点击操作的试用页面，供用户直观确认方向。
+做 1 屏能真实点击的页面，让用户直观确认方向。用户确认方向后，需要时再扩到第 2 屏。
 
-> 隔离底线：试用页面只放在用户项目的 `.tasteprint/preview/`，绝不改用户现有的页面、样式和配置，不擅自修改 `.gitignore`。首次创建该目录时提醒用户一句：“这是临时试用页，默认不建议提交到仓库，交付后可以删掉或留本地”。
+- **前置条件**：已有 `.tasteprint/brief.md`（没有就按[产品简报模板](../templates/docs/brief.md)写几句）；有参考时已生成 `reference-knobs.json`。
+- **产出**：`.tasteprint/knobs.json`、`.tasteprint/direction.md`，以及 `.tasteprint/preview/` 下的 `index.html`、`theme.css`、`preview-bar.js`。
+- **停止条件**：完成第 5 节自验并回复用户后，**结束本轮**。不自行进入确认或交付。
 
-## 首轮清单
+## 1. 合并旋钮
 
-1. 确认有 `.tasteprint/brief.md`（一句摘要即可，供后续评审读）。
-2. 尚无 `.tasteprint/knobs.json`，或本轮有新参考 / 新要求时，执行一次 `resolve`；否则跳过。
-3. 读 `.tasteprint/knobs.json` 生成 `theme.css` 与 `preview-bar.js`。
-4. 做 1 屏**完成度像真软件**的可点页：排版对齐、动效顺滑、控件真能点选（不做干瘪骨架，不把日期/下拉偷懒退化成手输纯文本）。
-5. 跑 1 轮[脚本底线 + 亲自上手体验与看图挑刺](check-and-review.md)，修掉脚本问题和所有视觉/交互粗糙处再给用户。
-6. 交给用户，**结束本轮等待回复**，不自行进入确认或交付。
-
-## 1. 合并旋钮（仅清单第 2 步需要时）
+没有 `.tasteprint/knobs.json`，或本轮有新参考、新要求时执行；否则跳到第 2 节。
 
 ```sh
+mkdir -p .tasteprint/work .tasteprint/preview
 node "$SKILL_DIR/scripts/taste.mjs" resolve --project "<项目名>" \
   --reference "$HOME/.tasteprint/references/<编号>/reference-knobs.json" \
   --output .tasteprint/work/resolved.json --knobs .tasteprint/knobs.json
 ```
 
-- 无参考时去掉 `--reference`；不要把 `.tasteprint/knobs.json` 当参考传回去。
-- 有本次明确要求（含用户之前在本项目调定的值）加 `--explicit .tasteprint/work/explicit.json`；有设计方向取值加 `--direction .tasteprint/work/direction.json`。
-- 优先级：本次要求 > 项目已定 > 本次参考 > 全局偏好 > 候选偏好 > 基准默认。
+优先级从高到低，各输入文件只写需要指定的旋钮：
 
-动手前想好布局与 3～5 条关键假设（见[设计方向模板](../templates/docs/direction.md)，文件 `.tasteprint/direction.md` 可在出页后补写）；需要现成招数时用 `node "$SKILL_DIR/scripts/techniques.mjs" search --query "<页面类型或问题>"`。
+| 来源 | 传入方式 |
+|---|---|
+| 1. 用户本次明确要求 | `--explicit .tasteprint/work/explicit.json` |
+| 2. 本项目已定的值 | `--direction .tasteprint/work/direction.json`；以“仅本项目”记录的偏好由 `--project` 自动读取 |
+| 3. 本次参考 | `--reference`，无参考时去掉 |
+| 4～6. 全局偏好、候选偏好、基准默认 | 自动读取 |
 
-## 2. 生成样式与小调参条
+旋钮取值：
+
+| 旋钮 | 可选值 |
+|---|---|
+| `density` | `compact` / `standard` / `comfortable` |
+| `radius` | 0.5～1.5 的数字 |
+| `neutral` | `cool` / `neutral` / `warm` |
+| `accent` | `#RRGGBB` |
+| `contrast` | `soft` / `standard` / `strong` |
+| `motion` | `none` / `restrained` / `rich` |
+
+- 重跑会覆盖 `knobs.json`。先把其中用户已确认、这次不改的值写进 `direction.json`，否则会被新参考盖掉。
+- 不要把 `knobs.json` 传给 `--reference`。
+- `resolved.json` 的 `askUser` 列出仍靠候选偏好或默认值的旋钮。产品类型明显适合别的取值时，写进 `direction.json` 重跑一次；其余留给用户在调参条里选，不提前追问。
+- `conflictsWithGlobal` 非空时，回复里用一句话说明这次没沿用平时的偏好。
+
+## 2. 生成样式与调参条
 
 ```sh
 node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format css --prefix tp --output .tasteprint/preview/theme.css
-node "$SKILL_DIR/scripts/preview-bar.mjs" --input .tasteprint/knobs.json --prefix tp --mode light --output .tasteprint/preview/preview-bar.js
+node "$SKILL_DIR/scripts/preview-bar.mjs" --input .tasteprint/knobs.json --prefix tp --mode <light|dark> --output .tasteprint/preview/preview-bar.js
 ```
 
-- 页面里的颜色、字号、圆角、间距、控件高度与动效全部引用 `theme.css` 的 `--tp-*` 变量，不写死；`html, body` 必须设置 `background: var(--tp-canvas); color: var(--tp-text);`，避免深色模式漏出白色默认背景。
-- 每个 HTML 页面 `</body>` 前引入 `<script src="preview-bar.js"></script>`。调参条默认收成右下角“调样式”胶囊，可用旁边的图标按钮挪到左下角；页面右下角有主要按钮时留出底部余量。交付时不带走。
+- `--mode` 填这个产品的默认主题。
+- 每个页面在 `<head>` 引入 `theme.css`，在 `</body>` 前引入 `<script src="preview-bar.js"></script>`。
+- 调参条默认在右下角，可挪到左下角。页面右下角有主要操作时，留出底部余量。
 
-## 3. 页面内容与交互
+## 3. 定布局
 
-- **范围**：首轮 1 屏，方向确认后再扩展到第 2 屏。用户指定或项目已装现成组件库时，贴近其能力边界；否则用纯 HTML/CSS，双击即开。
-- **真实业务文案**，不用“示例标题”“Lorem ipsum”。
-- **可点交互与真实动效**：
-  - 侧栏/标签能切换，菜单与弹窗能开合且焦点返回，输入与提交有自然反馈（不接后台）。
-  - **动效必须真实落地**（只要动效档不是 `none`）：按钮/列表行/Tab 悬停与选中变化、开关滑动、浮层与弹窗的打开/关闭（如透明度与轻微位移）都须挂上 `--tp-duration-state` / `--tp-duration-overlay` 过渡，切忌做出零过渡、生硬瞬切的死页面；同时遵从 `prefers-reduced-motion: reduce`。
-  - **禁止直接使用原生 `<select>`、`<input type="date|time|color">` 及未重置外观的复选框/单选/开关（含弹窗内部）**，也**禁止为了躲原生而偷懒退化成让用户手打 `YYYY-MM-DD` 的纯文本框**——下拉、日期选择必须做成真可点选的项目自定义浮层/面板；不用文字图标和 emoji。
-  - **悬停与对齐克制打磨**：别让全局 `button:hover` 灰块流进 Tab、图标或无底按钮里；Tab 栏、表头、行内容和图标列沿同一视觉基线对齐，保持产品级质感而不是简单拼出来的线框。
-- **状态钩子**（补齐长文本/空态时）：主体标 `data-tp-when="normal long"`，空状态标 `data-tp-when="empty"`（含恢复入口），关键标题标 `data-tp-long="超长串"`，调参条即可一键切换。这些容器用了 `flex`/`grid` 时加 `[hidden] { display: none !important; }`。
-- **反 AI 样板自查**：换个产品文案后是否一模一样？有没有多余渐变、发光、卡片套卡片、无用统计卡？用户在意的参考特点体现了吗？
+动手前按[设计方向模板](../templates/docs/direction.md)想清首屏内容和 3～5 条关键假设，出页后补写 `.tasteprint/direction.md`。需要现成招数时检索技巧库：
 
-## 4. 交给用户
+```sh
+node "$SKILL_DIR/scripts/techniques.mjs" search --query "<页面类型或问题>" [--device desktop|web|mobile|all]
+```
 
-按 [SKILL.md 的首轮回复](../SKILL.md)给预览图与 `.tasteprint/preview/index.html`、3 句设计取舍、一句“调样式”用法，首次创建试用目录时顺带说明“这是临时试用页，建议不提交，交付后可删”。然后停下。用户回复后进入[确认与记住偏好](confirm-taste.md)。
+- 层级、分组、密度、排版和图标按[组合规则](../baseline/principles.md)。
+- 用真实业务文案，不用“示例标题”或 Lorem ipsum。
+- 默认用纯 HTML/CSS/JS，双击即开。项目已装或用户指定了组件库时，不设计该库做不到的样式。
+- **样板自查**：把文案换成另一个产品，页面仍然成立，就说明布局没有围绕本产品的高频任务，重排。有参考时，确认用户点名喜欢的特征在首屏看得到。
+
+## 4. 实现标准
+
+本节是样式接入、动效、悬停、对齐和控件实现的唯一定义，试用页与交付物都遵守；交付时把 `--tp-` 换成项目前缀。
+
+### 4.1 底色与变量
+
+- `html, body` 显式设置 `background: var(--tp-canvas); color: var(--tp-text);`，否则深色模式会漏出浏览器的白色底。
+- 颜色、字号、圆角、间距、控件高度和动效时长只引用主题变量，不写字面量。
+
+### 4.2 动效
+
+动效档不是 `none` 时，下列变化必须有过渡，不能瞬间切换：
+
+| 对象 | 过渡属性 | 时长 |
+|---|---|---|
+| 按钮、列表行、Tab、输入框边框 | `color`、`background-color`、`border-color` | `var(--tp-duration-state)` |
+| 开关 | 滑块 `transform`、轨道 `background-color` | `var(--tp-duration-state)` |
+| 弹窗、下拉菜单、其他浮层 | `opacity` 与轻微位移（`transform`，约 `var(--tp-space-1)`） | `var(--tp-duration-overlay)` |
+
+- 浮层的打开和关闭都要过渡。`display: none` 与 `hidden` 会让过渡失效：原生 `<dialog>`、`popover` 用 `@starting-style` 加 `transition-behavior: allow-discrete`；自写浮层用 `opacity` 加 `visibility` 切换，关闭后不可聚焦。
+- `prefers-reduced-motion: reduce` 时全部归零。`theme.css` 已把两个时长变量置 0，所以时长只能用变量；另写的 `animation` 要在该媒体查询里关闭。
+
+### 4.3 悬停与选中
+
+- 通用悬停底色只给有底色或描边的按钮：写在 `.btn` 这类类名上，不写 `button:hover`。
+- 下划线 Tab 悬停只变文字色或下划线色，不出现底色块。
+- 纯图标按钮和透明操作项单独定义悬停：要么只变图标色，要么用带圆角、四周留足内边距的浅底，不能是紧贴图形的灰方块。
+- 选中态与悬停态能一眼区分，选中项悬停时不丢失选中样式。
+
+### 4.4 对齐
+
+- Tab 栏首项的文字、表头首列、行首内容落在同一条左边线上。Tab 或行带内边距时，用外层负边距或统一内边距抵消，保证**文字**对齐，而不只是外框对齐。
+- 表头与该列内容用同一种对齐：文本左对齐；数值右对齐并设 `font-variant-numeric: tabular-nums`；操作列的表头与图标对齐同一边。
+- 同一行的文字、标签、图标垂直居中；各行的操作图标落在同一列。
+
+### 4.5 控件
+
+**禁止直接使用**（包括尚未打开的 `<dialog>` 和折叠面板里的）：
+
+- 原生 `<select>`；
+- `<input type="date|time|datetime-local|month|week|color|file">`；
+- 未设 `appearance: none` 并重画外观的 checkbox、radio、range。
+
+**同样禁止退化**：不能为了避开上述控件，让用户在普通文本框里手敲 `YYYY-MM-DD` 或选项名。必须做成能点选的控件：
+
+- **下拉**：触发按钮加自绘列表浮层；方向键移动、Enter 选中、Esc 关闭。
+- **日期、时间**：触发按钮加自绘日历或时间面板；能切换月份，标出今天和已选值，方向键可移动。可以额外支持键入，但不能只有键入。
+- **文件**：自绘按钮触发隐藏的原生输入，并显示已选文件名。
+- 所有浮层：点外部或按 Esc 关闭，关闭后焦点回到触发按钮，靠近窗口边缘时不被裁切。
+
+仅用于提交的隐藏原生控件，同时设 `tabindex="-1"`、`aria-hidden="true"` 并在视觉上隐藏。
+
+### 4.6 交互
+
+- 看起来能点的都能点：侧栏与 Tab 能切换，菜单与弹窗能开合，输入与提交有反馈（不接后台）。做不出反应的入口不要放。
+
+### 4.7 状态钩子（做超长内容或空状态时）
+
+| 标记 | 位置 |
+|---|---|
+| `data-tp-when="normal long"` | 主体内容 |
+| `data-tp-when="empty"` | 空状态，含恢复入口 |
+| `data-tp-long="超长串"` | 关键标题，元素内只放纯文本 |
+
+调参条的“数据”项会切换这三种状态。页面样式加 `[hidden] { display: none !important; }`，避免被 `flex`、`grid` 覆盖。
+
+## 5. 自验并交给用户
+
+1. 按[检查与评审](check-and-review.md)做“试用快检”和“亲自操作与看图”，改完问题并复看。
+2. 按 [SKILL.md 的首轮回复](../SKILL.md#对用户说话)回复。首次创建试用目录时加一句：“这是临时试用页，建议不提交到仓库，交付后可以删。”
+3. 停下等回复。用户回复后进入[确认与记住偏好](confirm-taste.md)。

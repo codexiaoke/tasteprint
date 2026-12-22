@@ -1,55 +1,67 @@
-# 集中学习模式（批量攒结构技巧，断点续学）
+# 集中学习
 
-当用户说“帮我集中学习这个截图文件夹 / 这批网址 / 这个画板，把好用的招数攒进技巧库”，**不急着建试用页或改代码**时走本流程。
+用户给出一批截图、网址或画板，只想攒技巧、不做页面时使用。
 
-> 两条铁律：
-> 1. **只攒技巧库，绝不改偏好**：集中学习只写入 `~/.tasteprint/techniques.md`、`reuse.md` 和 `progress.md`，**严禁调用 `scripts/taste.mjs record`**（看过 ≠ 喜欢）。
-> 2. **通用来源、不碰风控**：不写死单个灵感站页面结构；遇登录、验证码或反爬挑战立刻交给用户处理，或退回本地截图文件夹，绝不尝试绕过。
+- **前置条件**：有可访问的素材来源。
+- **产出**：`~/.tasteprint/` 下的技巧库（`techniques.md`、`reuse.md`）和进度（`progress.md`）。
+- **停止条件**：每学完一批就停下汇报，等用户说继续。
 
-## 1. 选择来源并初始化队列
+两条限制：
 
-支持三种通用来源（本地截图文件夹最稳）：
+1. **只攒技巧，不记偏好。** 不调用 `taste.mjs record`，看过不等于喜欢。
+2. **不绕过风控。** 遇到登录、验证码或反爬，交给用户处理，或改用本地截图。
+
+## 1. 初始化队列
+
+继续上次没学完的队列时跳过本节。`init` 会替换现有队列；不确定有没有未学完的，先运行：
 
 ```sh
-# 方式 A：本地截图文件夹（自动按文件名排序扫描 png/jpg/webp/gif）
-node "$SKILL_DIR/scripts/batch-learn.mjs" init --source /path/to/screenshots --kind folder --batch-size 5
-
-# 方式 B：一组网址文件（每行一个 URL，或 JSON 数组）
-node "$SKILL_DIR/scripts/batch-learn.mjs" init --source urls.txt --kind urls --batch-size 5
-
-# 方式 C：画板 / 合集页（由浏览器逐批收集条目后 enqueue 入队）
-node "$SKILL_DIR/scripts/batch-learn.mjs" init --source https://... --kind board --batch-size 5
+node "$SKILL_DIR/scripts/batch-learn.mjs" status
 ```
 
-- 每次默认小批处理 **5～10 张**，进度自动落盘到 `~/.tasteprint/batch-state.json` 和可读的 `~/.tasteprint/progress.md`，换会话或中断后随时续学。
-- 若继续上一次未学完的队列，跳过 `init`，直接运行第 2 步 `next`。
+按来源选一种：
 
-## 2. 取出下一小批并逐张拆解
+```sh
+# 本地截图文件夹（最稳）：自动扫描 png / jpg / webp / gif
+node "$SKILL_DIR/scripts/batch-learn.mjs" init --source <截图目录> --kind folder --batch-size 5
+# 网址清单文件：每行一个，或 JSON 数组
+node "$SKILL_DIR/scripts/batch-learn.mjs" init --source <清单文件> --kind urls --batch-size 5
+# 画板或合集页：初始化后队列为空，需自己收集条目再入队
+node "$SKILL_DIR/scripts/batch-learn.mjs" init --source <画板网址> --kind board --batch-size 5
+```
+
+画板条目用浏览器收集后，存成系统临时目录里的 JSON 数组再入队。每项写 `target`（图片或页面地址），可选 `label`：
+
+```sh
+node "$SKILL_DIR/scripts/batch-learn.mjs" enqueue --input <条目文件>
+```
+
+每批 5～10 个。
+
+## 2. 学一批
 
 ```sh
 node "$SKILL_DIR/scripts/batch-learn.mjs" next
 ```
 
-对批次内的每一张素材，复用[学参考](learn-reference.md)的只读拆解能力：
+对返回的每一项依次处理：
 
-1. **先判类型与去重**：
-   - 同图或毫无参考价值的宣传海报：直接标为 `skipped` 并写清原因；
-   - 明确区分 **真实产品界面（`product`）**、**营销页面（`marketing`）**、**概念图（`concept`）**——概念图只可谨慎参考局部思路，绝不把不可落地的飞机稿当标准规律。
-2. **三项结构量化 + 四层拆解**（学结构不学套色）：
-   - 按设备形态（桌面 / 网页 / 移动）量化**间距、字号、模块大小**与相对比例；
-   - 网页用 `collect-style.js`，本地截图可用 `scan-image.js` 辅助估尺，按需要保存精简 `card.md` 到 `~/.tasteprint/references/<编号>/`。
-3. **提炼 1～3 条真正可复用的结构技巧入库**：
-   - 每条按“问题场景 → 做法 → 适用范围 → 出处编号”写入 `techniques.mjs add`（自动查重编号 `T##`，同步更新 `techniques.md` 和 `reuse.md`）；
-   - 不塞“白底黑字”“用了圆角”这类废话；没有新招数的图直接标记完成即可。
-4. **立刻落盘进度**：
-   ```sh
-   node "$SKILL_DIR/scripts/batch-learn.mjs" mark --key "<素材标识>" --status done --page-type product --ref "<编号>" --techniques "T03,T04"
-   ```
+1. **判断类型**：真实产品界面 `product`、营销页面 `marketing`、概念图 `concept`。重复图和没有界面内容的海报直接标为跳过。概念图只取能落地的局部做法。
+2. **拆解**：按[学参考](learn-reference.md)第 3、4 节采集，记录间距、字号、模块大小；学结构，不学配色。
+3. **入库**：按[学参考第 5 节](learn-reference.md#5-参考总结与技巧入库)写 `tips.json` 并入库，`card.md` 可以从简。没有新招数就不入库。
+4. **立即记进度**，再处理下一项：
 
-## 3. 每批结束汇报
+```sh
+# 学完；--techniques 填入库返回的编号，没有新技巧时去掉
+node "$SKILL_DIR/scripts/batch-learn.mjs" mark --key "<该项的 key>" --status done --page-type product --ref "<编号>" --techniques "T03,T04"
+# 跳过
+node "$SKILL_DIR/scripts/batch-learn.mjs" mark --key "<该项的 key>" --status skipped --note "<原因>"
+```
 
-学完一小批（5～10 张）后停下来向用户做简短汇报，不自动一口气刷完几十上百张：
+## 3. 汇报并停下
 
-1. 本批处理了多少张（真实产品界面几张、概念图/跳过几张）；
-2. 新沉淀了哪几条技巧（列编号与一句话做法，覆盖了哪些问题场景）；
-3. 队列还剩多少待学，问用户“继续下一批，还是先停在这里？”
+用大白话说：
+
+1. 这批看了几张，其中几张是真实产品、跳过几张；
+2. 新学到哪几招，各一句话，能解决什么问题；
+3. 还剩多少，问一句“继续下一批，还是先停在这里？”
