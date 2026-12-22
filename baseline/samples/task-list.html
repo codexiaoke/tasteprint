@@ -31,7 +31,7 @@
     <header>
       <h1>全部任务</h1>
       <div class="actions">
-        <button type="button" class="icon theme" aria-label="切换深浅色" title="切换深浅色">
+        <button type="button" class="icon theme" aria-label="切换深浅色">
           <svg aria-hidden="true" viewBox="0 0 24 24" class="light"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1m0-14-1 1M6 18l-1 1"/></svg>
           <svg aria-hidden="true" viewBox="0 0 24 24" class="dark"><path d="M20.5 14A9 9 0 0 1 10 3.5a9 9 0 1 0 10.5 10.5Z"/></svg>
         </button>
@@ -85,10 +85,10 @@
       </div>
     </template>
     <dialog aria-labelledby="new-title">
-      <form method="dialog">
+      <form method="dialog" novalidate>
         <h2 id="new-title">新建任务</h2>
         <div class="stack">
-          <label class="field">任务标题<input required pattern=".*\S.*" placeholder="输入任务标题" autofocus name="title"></label>
+          <label class="field">任务标题<input required pattern=".*\S.*" data-error="请输入任务标题" placeholder="输入任务标题" autofocus name="title"></label>
           <div class="field">
             <label for="project">项目</label>
             <button type="button" id="project" class="picker"></button>
@@ -166,6 +166,7 @@
         if (row.hidden) search.focus();
       };
       document.querySelector('[data-state="' + task.state + '"] .divided').append(row);
+      return row;
     }
     tasks.forEach(addRow);
     search.oninput = filter.onchange = applyFilters;
@@ -187,8 +188,10 @@
     applyFilters();
 
     const dialog = document.querySelector('dialog');
+    const dialogForm = dialog.querySelector('form');
     const projectField = dialog.querySelector('#project');
     const setProject = selectControl(projectField, 'RD');
+    bindFormValidation(dialogForm);
     document.querySelector('#create').onclick = () => {
       const project = Object.keys(projects).find(key => projects[key] === current?.textContent);
       setProject(project || 'RD');
@@ -197,15 +200,24 @@
     };
     dialog.onclose = () => {
       if (dialog.returnValue !== 'add') return;
-      const form = dialog.querySelector('form');
-      const data = new FormData(form);
+      const data = new FormData(dialogForm);
       const task = { id: projectField.value + '-' + (250 + tasks.length), title: data.get('title').trim(),
         owner: '林亦辰', due: '', state: '待处理', draft: true, starred: view === 'star' };
       tasks.push(task);
-      addRow(task);
+      const row = addRow(task);
       document.querySelector('#clear').click();
+      if (row) animateInsert(row);
+      showToast('已创建任务 ' + task.id, {
+        actionLabel: '撤销',
+        onAction: () => {
+          const idx = tasks.indexOf(task);
+          if (idx >= 0) tasks.splice(idx, 1);
+          if (row) animateRemove(row, applyFilters);
+          else applyFilters();
+        }
+      });
       dialog.returnValue = '';
-      form.reset();
+      dialogForm.reset();
     };
   </script>
 </body>

@@ -39,12 +39,19 @@ export function generateTokens(baseline, input) {
     semantic[mode] = palette.semantic;
   }
   const { space, height, paddingX, paddingY, denseListFontSize } = baseline.density[knobs.density];
-  const { typography, borderWidth, formatVersion } = baseline;
+  const { typography, borderWidth, formatVersion, easing } = baseline;
+  const pressScale = baseline.pressScale?.[knobs.motion] ?? 1;
   const radius = Object.fromEntries(Object.entries(baseline.radius)
     .map(([size, px]) => [size, Math.max(0, Math.round(px * knobs.radius))]));
   return {
     meta: { formatVersion, knobs, adjustments },
-    base: { typography, space, radius, borderWidth, motion: baseline.motion[knobs.motion], colors },
+    base: {
+      typography, space, radius, borderWidth,
+      motion: baseline.motion[knobs.motion],
+      ...(easing ? { easing } : {}),
+      pressScale,
+      colors
+    },
     semantic,
     components: {
       control: { height, paddingX, paddingY },

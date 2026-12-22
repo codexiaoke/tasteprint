@@ -33,7 +33,11 @@ test('CSS 输出控件、字号、语言切换与减少动态效果', () => {
   assert.match(css, /:lang\(zh\), :lang\(ja\), :lang\(ko\) \{\s*--tp-line-height-body: 22px/);
   assert.match(css, /:lang\(en\) \{\s*--tp-heading-tracking: -0.02em/);
   assert.match(css, /--tp-duration-state: 200ms;\s*--tp-duration-overlay: 280ms/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*:root \{\s*--tp-duration-state: 0ms;\s*--tp-duration-overlay: 0ms/);
+  assert.match(css, /--tp-ease-standard: cubic-bezier\(0\.2, 0, 0, 1\)/);
+  assert.match(css, /--tp-ease-enter: cubic-bezier\(0\.16, 1, 0\.3, 1\)/);
+  assert.match(css, /--tp-ease-exit: cubic-bezier\(0\.4, 0, 1, 1\)/);
+  assert.match(css, /--tp-press-scale: 0\.96;/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*:root \{\s*--tp-duration-state: 0ms;\s*--tp-duration-overlay: 0ms;\s*--tp-press-scale: 1;/);
 });
 
 test('Tailwind v4 复用带前缀的 CSS，内联映射颜色、阴影、圆角和正文行高', () => {

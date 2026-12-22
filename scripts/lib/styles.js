@@ -13,7 +13,7 @@ export function toCss({ base, components, semantic }, prefix = 'tp') {
   if (typeof prefix !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(prefix)) {
     throw new TypeError('变量前缀必须以英文字母开头，且只能包含字母、数字、下划线和连字符');
   }
-  const { typography, space, radius, borderWidth, motion } = base;
+  const { typography, space, radius, borderWidth, motion, easing, pressScale } = base;
   const { lineHeight, headingTracking } = typography;
   const { control, denseList } = components;
   const values = {
@@ -24,6 +24,8 @@ export function toCss({ base, components, semantic }, prefix = 'tp') {
     ...scale('radius', radius, 'px'),
     'border-width': borderWidth + 'px',
     ...scale('duration', motion, 'ms'),
+    ...(easing ? scale('ease', easing) : {}),
+    ...(pressScale !== undefined ? { 'press-scale': String(pressScale) } : {}),
     ...scale('control-height', control.height, 'px'),
     'control-height': `var(--${prefix}-control-height-md)`,
     'control-padding-x': control.paddingX + 'px',
@@ -62,6 +64,7 @@ ${declarations(prefix, semantic.dark)}
   :root {
     --${prefix}-duration-state: 0ms;
     --${prefix}-duration-overlay: 0ms;
+    --${prefix}-press-scale: 1;
   }
 }
 `;

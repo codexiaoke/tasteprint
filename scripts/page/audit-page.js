@@ -223,6 +223,52 @@
         }
       }
     }
+
+    // Native browser validation bubble check: <form> with constraints but without novalidate.
+    for (const form of document.body.querySelectorAll('form:not([novalidate])')) {
+      if (form.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')) continue;
+      if (!form.querySelector('[required], [pattern], [min], [max], [minlength], [maxlength], input[type="email"], input[type="url"], input[type="number"]')) continue;
+      const rect = form.getBoundingClientRect();
+      push({
+        rule: 'check:native-control',
+        severity: 'rough',
+        selector: selectorOf(form),
+        message: '表单未设置 novalidate，校验失败时会弹出随系统变化的浏览器默认提示气泡',
+        fix: '给 <form> 添加 novalidate，并在字段下方用项目样式提示错误',
+        box: rect.width > 0 && rect.height > 0 ? boxOf(rect) : null
+      });
+    }
+
+    // Modal <dialog> stacked over <dialog>, or misused as a picker/calendar.
+    const openDialogs = [...document.body.querySelectorAll('dialog[open]')]
+      .filter(d => !d.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]'));
+    if (openDialogs.length > 1) {
+      const top = openDialogs[openDialogs.length - 1];
+      const rect = top.getBoundingClientRect();
+      push({
+        rule: 'check:native-control',
+        severity: 'rough',
+        selector: selectorOf(top),
+        message: `同时打开了 ${openDialogs.length} 层模态弹窗（弹窗叠弹窗）`,
+        fix: '日期、筛选与操作菜单应改为锚定在触发控件旁的 popover 浮层',
+        box: rect.width > 0 && rect.height > 0 ? boxOf(rect) : null
+      });
+    }
+    const PICKER_DIALOG_RE = /(?:picker|calendar|date|select|dropdown|日历|日期|下拉)/i;
+    for (const dlg of document.body.querySelectorAll('dialog')) {
+      if (dlg.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')) continue;
+      const hint = `${dlg.id || ''} ${typeof dlg.className === 'string' ? dlg.className : ''} ${dlg.getAttribute('aria-label') || ''}`;
+      if (!PICKER_DIALOG_RE.test(hint)) continue;
+      const rect = dlg.getBoundingClientRect();
+      push({
+        rule: 'check:native-control',
+        severity: 'rough',
+        selector: selectorOf(dlg),
+        message: '使用居中模态 <dialog> 充当日期或下拉选择器，容易与表单弹窗叠层',
+        fix: '改用锚定在触发控件旁的 popover 浮层（可参考 baseline/samples/controls.js）',
+        box: rect.width > 0 && rect.height > 0 ? boxOf(rect) : null
+      });
+    }
   }
 
   const CJK_FALLBACK_RE = /PingFang|Microsoft YaHei|Hiragino|Noto Sans CJK|Source Han|Heiti|SimHei|system-ui|-apple-system/i;
@@ -512,29 +558,56 @@
     });
   }
 
-  // 10. Focus outline suppression check in accessible stylesheets.
+  // 10. Focus outline suppression & :active press-state presence check in accessible stylesheets.
+  let hasStyleRules = false;
+  let hasActiveRule = false;
+  function scanRuleList(rules) {
+    for (const rule of rules) {
+      if (rule.type === 1) {
+        hasStyleRules = true;
+        const selText = rule.selectorText || '';
+        if (/:active\b/.test(selText)) hasActiveRule = true;
+        if (/:focus(?:-visible)?\b/.test(selText)) {
+          const st = rule.style;
+          const noOutline = st.outline === 'none' || st.outline === '0' || st.outline === '0px' || st.outlineStyle === 'none';
+          const hasReplacement = Boolean(st.boxShadow && st.boxShadow !== 'none') || Boolean(st.borderColor);
+          if (noOutline && !hasReplacement) {
+            push({
+              rule: 'check:visible-focus',
+              severity: 'blocking',
+              selector: selText,
+              message: `焦点规则 ${selText} 移除了 outline 且未提供替代焦点环`,
+              fix: '保留可见焦点环，建议使用 outline: 2px solid var(--tp-focus-ring)',
+              box: null
+            });
+          }
+        }
+      } else if (rule.cssRules && rule.cssRules.length) {
+        scanRuleList(rule.cssRules);
+      }
+    }
+  }
   try {
     for (const sheet of document.styleSheets) {
       let rules;
       try { rules = sheet.cssRules; } catch { continue; }
-      for (const rule of rules) {
-        if (rule.type !== 1 || !/:focus(?:-visible)?\b/.test(rule.selectorText || '')) continue;
-        const st = rule.style;
-        const noOutline = st.outline === 'none' || st.outline === '0' || st.outline === '0px' || st.outlineStyle === 'none';
-        const hasReplacement = Boolean(st.boxShadow && st.boxShadow !== 'none') || Boolean(st.borderColor);
-        if (noOutline && !hasReplacement) {
-          push({
-            rule: 'check:visible-focus',
-            severity: 'blocking',
-            selector: rule.selectorText,
-            message: `焦点规则 ${rule.selectorText} 移除了 outline 且未提供替代焦点环`,
-            fix: '保留可见焦点环，建议使用 outline: 2px solid var(--tp-focus-ring)',
-            box: null
-          });
-        }
-      }
+      scanRuleList(rules);
     }
   } catch {}
+  const enabledButtons = document.body
+    ? [...document.body.querySelectorAll('button:not(:disabled), [role="button"]:not([aria-disabled="true"])')]
+      .filter(b => !b.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')).length
+    : 0;
+  if (hasStyleRules && enabledButtons >= 2 && !hasActiveRule) {
+    push({
+      rule: 'check:state-color',
+      severity: 'rough',
+      selector: 'stylesheet',
+      message: '页面样式表缺少 :active 按压态规则，按钮点击没有即时按压反馈',
+      fix: '为按钮与可点击项补充 :active 底色变化与轻微按压缩放（var(--tp-press-scale)）',
+      box: null
+    });
+  }
 
   // Optional numbered red overlay for visual evidence screenshots (cleanly removable).
   window.__tasteprintHighlight = {

@@ -79,6 +79,7 @@ button {
   border-color: var(--tp-border-hover);
 }
 button:not(.icon, .plain):enabled:active, .picker[aria-expanded="true"] { background: var(--tp-fill-active); }
+button:not(.picker):enabled:active { transform: scale(var(--tp-press-scale)); }
 .primary {
   background: var(--tp-accent-solid);
   color: var(--tp-on-accent);
@@ -98,7 +99,61 @@ button:disabled { cursor: not-allowed; background: var(--tp-surface-subtle); }
 }
 .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--tp-space-2); font-weight: var(--tp-font-weight-action); }
 .field :is(input, textarea) { width: 100%; font-weight: var(--tp-font-weight-body); }
+[aria-invalid="true"] { border-color: var(--tp-danger-solid); }
+.field-error { color: var(--tp-danger-text); font-size: var(--tp-font-size-auxiliary); font-weight: var(--tp-font-weight-body); }
 textarea { display: block; resize: none; field-sizing: content; }
+
+/* 滑动分段控件与轻提示条 */
+.segmented {
+  position: relative;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: var(--tp-space-1);
+  border-radius: var(--tp-radius-lg);
+  background: var(--tp-fill);
+}
+.segmented .seg-thumb {
+  position: absolute;
+  top: var(--tp-space-1);
+  bottom: var(--tp-space-1);
+  left: 0;
+  border-radius: var(--tp-radius-md);
+  background: var(--tp-canvas);
+  border: var(--tp-border-width) solid var(--tp-separator);
+  pointer-events: none;
+}
+.segmented button {
+  position: relative;
+  z-index: 1;
+  background: none;
+  border: none;
+  color: var(--tp-text-muted);
+  min-height: var(--tp-control-height-sm);
+  padding-inline: var(--tp-control-padding-x);
+}
+.segmented button:enabled:hover { background: none; border-color: transparent; color: var(--tp-text); }
+.segmented button[aria-pressed="true"] { color: var(--tp-text); font-weight: var(--tp-font-weight-heading); }
+.toast {
+  position: fixed;
+  left: var(--tp-space-6);
+  bottom: var(--tp-space-6);
+  z-index: 999;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tp-space-3);
+  padding: var(--tp-space-2) var(--tp-space-4);
+  min-height: var(--tp-control-height-lg);
+  border-radius: var(--tp-radius-lg);
+  background: var(--tp-canvas);
+  color: var(--tp-text);
+  border: var(--tp-border-width) solid var(--tp-separator);
+  box-shadow: var(--tp-shadow-menu);
+}
+.toast[data-state="hidden"] { opacity: 0; transform: translateY(var(--tp-space-2)); pointer-events: none; }
+.toast .toast-action { color: var(--tp-accent-text); padding: 0 var(--tp-space-1); min-height: var(--tp-control-height-sm); }
+.list-enter { opacity: 0; transform: translateY(calc(-1 * var(--tp-space-1))); }
+.list-leave { opacity: 0; transform: translateY(calc(-1 * var(--tp-space-1))); pointer-events: none; }
 input[type="checkbox"] {
   width: var(--tp-space-4);
   height: var(--tp-space-4);
@@ -354,23 +409,45 @@ dialog::backdrop { background: light-dark(var(--tp-text), var(--tp-canvas)); opa
 
 @media (prefers-reduced-motion: no-preference) {
   a, button, input, textarea, .task, .option, [role="option"] {
-    transition: color var(--tp-duration-state), background-color var(--tp-duration-state),
-      border-color var(--tp-duration-state), opacity var(--tp-duration-state);
+    transition: color var(--tp-duration-state) var(--tp-ease-standard),
+      background-color var(--tp-duration-state) var(--tp-ease-standard),
+      border-color var(--tp-duration-state) var(--tp-ease-standard),
+      opacity var(--tp-duration-state) var(--tp-ease-standard),
+      transform var(--tp-duration-state) var(--tp-ease-standard);
   }
-  .switch input::before {
-    transition: transform var(--tp-duration-state), background-color var(--tp-duration-state);
+  .switch input::before, .segmented .seg-thumb {
+    transition: transform var(--tp-duration-state) var(--tp-ease-standard),
+      width var(--tp-duration-state) var(--tp-ease-standard),
+      background-color var(--tp-duration-state) var(--tp-ease-standard);
+  }
+  .toast {
+    transition: opacity var(--tp-duration-overlay) var(--tp-ease-enter),
+      transform var(--tp-duration-overlay) var(--tp-ease-enter);
   }
   .menu, dialog {
-    transition: opacity var(--tp-duration-overlay), transform var(--tp-duration-overlay),
+    transition: opacity var(--tp-duration-overlay) var(--tp-ease-enter),
+      transform var(--tp-duration-overlay) var(--tp-ease-enter),
       display var(--tp-duration-overlay) allow-discrete,
       overlay var(--tp-duration-overlay) allow-discrete;
   }
+  .menu:not(:popover-open), dialog:not([open]) {
+    transition-timing-function: var(--tp-ease-exit);
+  }
   .menu:not(:popover-open) { transform: translateY(calc(-1 * var(--tp-space-1))); }
   dialog:not([open]) { opacity: 0; transform: translateY(var(--tp-space-1)); }
+  dialog::backdrop {
+    transition: opacity var(--tp-duration-overlay) var(--tp-ease-enter),
+      display var(--tp-duration-overlay) allow-discrete,
+      overlay var(--tp-duration-overlay) allow-discrete;
+  }
+  dialog:not([open])::backdrop { opacity: 0; transition-timing-function: var(--tp-ease-exit); }
   .menu:popover-open {
     @starting-style { opacity: 0; transform: translateY(calc(-1 * var(--tp-space-1))); }
   }
   dialog[open] {
     @starting-style { opacity: 0; transform: translateY(var(--tp-space-1)); }
+  }
+  dialog[open]::backdrop {
+    @starting-style { opacity: 0; }
   }
 }

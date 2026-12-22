@@ -7,9 +7,15 @@ const SEVERITY_LABEL = { blocking: '阻断', rough: '明显', detail: '细节' }
 const THEME_FILE = /(?:^|[\\/])(?:theme|tokens)\.(?:css|scss|less|js|mjs|ts|json)$/i;
 const SCRIPT_FILE = /\.(?:[cm]?js|jsx|tsx|ts)$/i;
 const COLOR_LITERAL = /#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b|\b(?:rgba?|hsla?|oklch)\s*\([^)]+\)/gi;
-const PX_LITERAL = /\b(\d+(?:\.\d+)?)px\b/gi;
+const NAMED_COLOR_LITERAL = /(?:^|[:\s,(])(white|black|red|blue|green|gray|grey|orange|yellow|purple|pink|silver)(?=[\s;,)]|$)/gi;
+const PX_LITERAL = /(?<![\w.])(\d+(?:\.\d+)?|\.\d+)px\b/gi;
+const REM_LITERAL = /(?<![\w.])(\d+(?:\.\d+)?|\.\d+)rem\b/gi;
 const NATIVE_SELECT_TAG = /<select\b([^>]*)>/gi;
 const NATIVE_POPUP_INPUT_TAG = /<input\b([^>]*\btype\s*=\s*(?:["']?(?:date|time|datetime-local|month|week|color)["']?)[^>]*)>/gi;
+const DIALOG_PICKER_TAG = /<dialog\b([^>]*)>/gi;
+const DIALOG_PICKER_HINT = /\b(?:id|class|className|aria-label)\s*=\s*["'][^"']*(?:picker|calendar|date|select|dropdown|日历|日期|下拉)[^"']*["']/i;
+const FORM_BLOCK = /<form\b([^>]*)>([\s\S]*?)<\/form>/gi;
+const FORM_CONSTRAINTS = /\b(?:required|pattern\s*=|min\s*=|max\s*=|minlength\s*=|maxlength\s*=|type\s*=\s*["']?(?:email|url|number)["']?)\b/i;
 const IS_HIDDEN_PROXY_ATTRS = /(?:\baria-hidden\s*=\s*(?:["']true["']|\{\s*true\s*\}))[\s\S]*(?:\btabindex\s*=\s*(?:["']-1["']|\{\s*-1\s*\})|\btabIndex\s*=\s*(?:["']-1["']|\{\s*-1\s*\}))|(?:\btabindex\s*=\s*(?:["']-1["']|\{\s*-1\s*\})|\btabIndex\s*=\s*(?:["']-1["']|\{\s*-1\s*\}))[\s\S]*(?:\baria-hidden\s*=\s*(?:["']true["']|\{\s*true\s*\}))/i;
 const JS_STYLE_PROP = /\b(?:color|background(?:Color)?|border(?:Top|Right|Bottom|Left)?(?:Color|Width|Radius)?|padding(?:Top|Right|Bottom|Left)?|margin(?:Top|Right|Bottom|Left)?|gap|rowGap|columnGap|fontSize|lineHeight|width|height|minWidth|maxWidth|minHeight|maxHeight|top|right|bottom|left|outline(?:Width|Offset|Color)?|boxShadow)\s*[:=]\s*(?:'([^']*)'|"([^"]*)"|`([^`]*)`)/gi;
 
@@ -53,6 +59,26 @@ export function scanSourceHardcoded(files) {
     const lines = cleaned.split('\n');
 
     let inStyle = !isHtml && !isScript;
+    let htmlStyleText = '';
+
+    if (isMarkup) {
+      for (const m of cleaned.matchAll(FORM_BLOCK)) {
+        const attrs = m[1] || '';
+        const body = m[2] || '';
+        if (/\b(?:novalidate|noValidate)\b/.test(attrs)) continue;
+        if (!FORM_CONSTRAINTS.test(body)) continue;
+        const lineNo = cleaned.slice(0, m.index).split('\n').length;
+        issues.push({
+          rule: 'check:native-control',
+          severity: 'rough',
+          selector: `${file.path}:${lineNo}`,
+          message: '表单未设置 novalidate，提交时会弹出随系统变化的浏览器默认校验气泡',
+          fix: '给 <form> 加上 novalidate，并在字段下方用项目样式提示校验错误',
+          box: null
+        });
+      }
+    }
+
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
 
@@ -81,6 +107,17 @@ export function scanSourceHardcoded(files) {
             box: null
           });
         }
+        for (const m of line.matchAll(DIALOG_PICKER_TAG)) {
+          if (!DIALOG_PICKER_HINT.test(m[1])) continue;
+          issues.push({
+            rule: 'check:native-control',
+            severity: 'rough',
+            selector: `${file.path}:${i + 1}`,
+            message: '使用居中模态 <dialog> 充当日期或下拉选择器，容易与表单弹窗叠层',
+            fix: '改用锚定在触发控件旁的 popover 浮层（可参考 baseline/samples/controls.js）',
+            box: null
+          });
+        }
       }
       let cssChunk = '';
 
@@ -93,15 +130,19 @@ export function scanSourceHardcoded(files) {
         const closeMatch = /<\/style>/i.exec(line);
         if (openMatch && closeMatch && closeMatch.index > openMatch.index) {
           cssChunk = line.slice(openMatch.index + openMatch[0].length, closeMatch.index);
+          htmlStyleText += '\n' + cssChunk;
           inStyle = false;
         } else if (openMatch) {
           cssChunk = line.slice(openMatch.index + openMatch[0].length);
+          htmlStyleText += '\n' + cssChunk;
           inStyle = true;
         } else if (closeMatch) {
           cssChunk = line.slice(0, closeMatch.index);
+          htmlStyleText += '\n' + cssChunk;
           inStyle = false;
         } else if (inStyle) {
           cssChunk = line;
+          htmlStyleText += '\n' + cssChunk;
         } else {
           // Extract only inline style="..." attribute values so prose text on the same line never false-triggers.
           const inlineParts = [...line.matchAll(/\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)]
@@ -116,8 +157,15 @@ export function scanSourceHardcoded(files) {
         .replace(/@media\b[^{]*/gi, '')
         .replace(/--[\w-]+\s*:[^;{}]+;?/g, '');
 
-      const colorMatches = scanTarget.match(COLOR_LITERAL);
-      if (colorMatches) {
+      const colorScan = scanTarget
+        .replace(/\bwhite-space\s*:[^;{}]+;?/gi, '')
+        .replace(/\bfont(?:-family)?\s*:[^;{}]+;?/gi, '')
+        .replace(/\bcontent\s*:\s*(?:'[^']*'|"[^"]*")/gi, '');
+      const colorMatches = [
+        ...(colorScan.match(COLOR_LITERAL) || []),
+        ...[...colorScan.matchAll(NAMED_COLOR_LITERAL)].map(m => m[1])
+      ];
+      if (colorMatches.length) {
         issues.push({
           rule: 'check:hardcoded-color',
           severity: 'rough',
@@ -134,19 +182,35 @@ export function scanSourceHardcoded(files) {
         m => m.replace(/\b2px\b/gi, '')
       );
 
-      const pxMatches = [...pxTarget.matchAll(PX_LITERAL)]
-        .map(m => ({ raw: m[0], val: parseFloat(m[1]) }))
-        .filter(m => m.val !== 0 && m.val !== 1);
+      const pxMatches = [
+        ...[...pxTarget.matchAll(PX_LITERAL)]
+          .map(m => ({ raw: m[0], val: parseFloat(m[1]) }))
+          .filter(m => m.val !== 0 && m.val !== 1),
+        ...[...pxTarget.matchAll(REM_LITERAL)]
+          .map(m => ({ raw: m[0], val: parseFloat(m[1]) }))
+          .filter(m => m.val !== 0)
+      ];
       if (pxMatches.length) {
         issues.push({
           rule: 'check:hardcoded-px',
           severity: 'detail',
           selector: `${file.path}:${i + 1}`,
-          message: `源码中直接写死了像素尺寸（${pxMatches.slice(0, 3).map(m => m.raw).join('、')}）`,
+          message: `源码中直接写死了像素或 rem 尺寸（${pxMatches.slice(0, 3).map(m => m.raw).join('、')}）`,
           fix: '改为引用间距、圆角、字号或控件高度变量（如 var(--tp-space-3)）',
           box: null
         });
       }
+    }
+
+    if (isHtml && htmlStyleText.trim() && (cleaned.match(/<button\b/gi) || []).length >= 2 && !/:active\b/.test(htmlStyleText)) {
+      issues.push({
+        rule: 'check:state-color',
+        severity: 'rough',
+        selector: `${file.path}:style`,
+        message: '页面样式缺少 :active 按压态规则，按钮点击缺少按压反馈',
+        fix: '为按钮与可点击项补充 :active 底色变化与轻微按压缩放（var(--tp-press-scale)）',
+        box: null
+      });
     }
   }
   return issues;

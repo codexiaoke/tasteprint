@@ -30,6 +30,9 @@ test('W3C DTCG 导出符合 $value / $type 与引用别名规范且确定性一�
   assert.equal(dtcg.borderRadius.md.$value, '5px');
   assert.equal(dtcg.duration.$type, 'duration');
   assert.equal(dtcg.duration.state.$value, '0ms');
+  assert.equal(dtcg.easing.$type, 'cubicBezier');
+  assert.deepEqual(dtcg.easing.standard.$value, [0.2, 0, 0, 1]);
+  assert.equal(dtcg.interaction.pressScale.$value, 1);
   assert.equal(dtcg.control.height.md.$value, '28px');
 });
 
@@ -52,6 +55,8 @@ test('Google DESIGN.md 双层导出包含 YAML 精确数值与中文设计规则
   assert.ok(md.startsWith('---\nname: "Codex 工作台"\n'));
   assert.match(md, /cssPrefix: "cx"/);
   assert.match(md, /heightMd: "28px"/);
+  assert.match(md, /easeStandard: "cubic-bezier\(0\.2, 0, 0, 1\)"/);
+  assert.match(md, /pressScale: 1/);
   assert.match(md, /`--cx-canvas`/);
   assert.match(md, /## 颜色与对比度/);
   assert.match(md, /## 禁止事项/);

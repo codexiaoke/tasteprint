@@ -53,11 +53,17 @@ test('生成的 preview-bar.js 语法合法、确定性一致且 CLI 正常输�
   assert.match(s1, /<svg /);
   assert.doesNotMatch(s1, /⇄/);
   assert.match(s1, /initialSig/);
+  assert.match(s1, /tasteprint:change/);
 
   // Regenerating preview data with new initial knobs changes initialSig so stale localStorage resets.
   const dA = buildPreviewData(baseline, { radius: 1.25 }, { prefix: 'tp', mode: 'light' });
   const dB = buildPreviewData(baseline, { radius: 0.75 }, { prefix: 'tp', mode: 'light' });
   assert.notEqual(dA.initialSig, dB.initialSig);
+
+  // Motion map includes press-scale matching each motion preset.
+  assert.equal(dA.maps.motion.none['--tp-press-scale'], '1');
+  assert.equal(dA.maps.motion.restrained['--tp-press-scale'], '0.98');
+  assert.equal(dA.maps.motion.rich['--tp-press-scale'], '0.96');
 
   const dir = mkdtempSync(join(tmpdir(), 'tp-bar-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

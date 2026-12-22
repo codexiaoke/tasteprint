@@ -49,7 +49,7 @@ function dimensionMap(obj) {
 }
 
 export function toDtcg(tokens) {
-  const { typography, space, radius, borderWidth, motion, colors } = tokens.base;
+  const { typography, space, radius, borderWidth, motion, easing, pressScale, colors } = tokens.base;
   const { control, denseList } = tokens.components;
   return {
     $description: 'Tasteprint design tokens in W3C DTCG 2025.10 format',
@@ -100,6 +100,20 @@ export function toDtcg(tokens) {
       state: { $value: `${motion.state}ms` },
       overlay: { $value: `${motion.overlay}ms` }
     },
+    ...(easing ? {
+      easing: {
+        $type: 'cubicBezier',
+        ...Object.fromEntries(Object.entries(easing).map(([k, v]) => {
+          const m = /^cubic-bezier\(\s*([^)]+)\s*\)$/i.exec(v);
+          return [k, { $value: m ? m[1].split(',').map(n => Number(n.trim())) : v }];
+        }))
+      }
+    } : {}),
+    ...(pressScale !== undefined ? {
+      interaction: {
+        pressScale: { $type: 'number', $value: pressScale }
+      }
+    } : {}),
     control: {
       height: dimensionMap(control.height),
       paddingX: { $type: 'dimension', $value: `${control.paddingX}px` },

@@ -103,6 +103,30 @@ test('源码硬编码扫描检出新增文件里的硬编码色值与像素，�
     'check:native-control@modal.html:1',
     'check:native-control@Form.tsx:1'
   ]);
+
+  // Regression: rem literals, CSS named colors, native form validation without novalidate, modal picker dialogs, and missing :active.
+  const craftIssues = scanSourceHardcoded([
+    {
+      path: 'craft.html',
+      content: [
+        '<style>',
+        '.chip { background: white; width: 2.5rem; white-space: nowrap; }',
+        '.backdrop { background: color-mix(in srgb, black 30%, transparent); }',
+        '</style>',
+        '<form><input required placeholder="名称"><button>保存</button><button>取消</button></form>',
+        '<form novalidate><input required placeholder="自定义校验"></form>',
+        '<dialog id="date-picker" aria-label="选择扣费日期"></dialog>'
+      ].join('\n')
+    }
+  ]);
+  assert.deepEqual(craftIssues.map(i => `${i.rule}@${i.selector}`), [
+    'check:native-control@craft.html:5',
+    'check:hardcoded-color@craft.html:2',
+    'check:hardcoded-px@craft.html:2',
+    'check:hardcoded-color@craft.html:3',
+    'check:native-control@craft.html:7',
+    'check:state-color@craft.html:style'
+  ]);
 });
 
 test('summarizeAudit 按严重度排序、合并重复项并限制最多 10 条', () => {

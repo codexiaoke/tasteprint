@@ -65,8 +65,8 @@
 
 ## 动效
 
-- 只给状态变化和浮层进出加过渡，克制档为 150ms、200ms，丰富档为 200ms、280ms。 `check:motion-duration`
-- 系统要求减少动态效果，或动效档为 `none` 时，直接显示结果。 `check:reduced-motion`
+- 只给状态变化和浮层进出加过渡，克制档为 150ms、200ms，丰富档为 200ms、280ms；统一引用缓动变量（`ease-standard`、`ease-enter`、`ease-exit`）与按压缩放（`press-scale`）。 `check:motion-duration`
+- 系统要求减少动态效果，或动效档为 `none` 时，直接显示结果（时长归零、按压缩放归 1）。 `check:reduced-motion`
 
 ## 图标
 
@@ -100,13 +100,14 @@
 | `check:text-clipping` | 省略或限行截断，且没有全文提示 | 全文入口能否用键盘触发；关键文字是否不该截断 |
 | `check:overlap` | 互不包含的文字、控件相交，不含浮层 | 悬停才出现的操作、固定栏的遮挡 |
 | `check:horizontal-scroll` | 页面内容宽于窗口 | — |
-| `check:hardcoded-color` | 传入文件里的颜色字面量 | — |
-| `check:hardcoded-px` | 传入文件里除 0、1px 外的像素字面量，焦点环 2px 除外 | 确有必要的布局尺寸可以保留 |
+| `check:hardcoded-color` | 传入文件里的 `#hex`、`rgb/hsl/oklch` 及颜色关键词字面量 | — |
+| `check:hardcoded-px` | 传入文件里除 0、1px 外的 `px` / `rem` 尺寸字面量，焦点环 2px 除外 | 确有必要的布局尺寸可以保留 |
 | `check:text-contrast` | 当前状态下文字与合成底色的对比度 | 悬停、选中态，以及图片或渐变上的文字 |
 | `check:control-contrast` | 复选框、单选、开关低于 3:1；输入框边界低于 1.3:1 | 焦点环和表意图标 |
 | `check:font-family` | 中文文字缺少中文字体回退 | 是否加载了网络字体 |
 | `check:cjk-negative-tracking` | 含汉字文本的负字距 | — |
-| `check:native-control` | 原生下拉、日期类、取色、文件控件，未重置外观的复选框、单选、滑块；含未打开的弹窗 | 是否退化成手打文本；自绘浮层是否好用 |
+| `check:native-control` | 原生下拉/日期/取色/文件控件、未重置外观的复选/单选/滑块、未设 `novalidate` 的受约束表单、居中模态 `<dialog>` 充当日期/下拉选择器或弹窗叠弹窗 | 是否退化成手打文本；自绘浮层是否好用；交互按钮是否误用原生 `title` 气泡 |
+| `check:state-color` | 样式表是否缺少 `:active` 按压态规则 | 悬停、按下、选中底色是否与语义角色匹配 |
 | `check:visible-focus` | 样式表移除焦点轮廓且无替代 | 逐个按 Tab，焦点环可见且不被遮挡 |
 | `check:target-size` | 可点区域宽或高不足 24px | — |
 | `check:icon-name` | 按钮、链接的可访问名称为空 | 名称是否描述动作 |
@@ -128,7 +129,6 @@
 | `check:font-weight` | 按正文、操作、标题比对字重 |
 | `check:line-height` | 按语种比对正文行高 |
 | `check:cjk-copy` | 找汉字紧邻英文或数字、中文句子里的半角标点 |
-| `check:state-color` | 触发悬停、按下、选中，比对底色 |
 | `check:dialog-focus` | 记录打开前、打开后、关闭后的焦点位置 |
 | `check:disabled-action` | 用鼠标和键盘尝试触发禁用操作 |
 | `check:motion-duration` | 实际触发变化，确认有过渡且时长取自变量 |

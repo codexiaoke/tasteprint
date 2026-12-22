@@ -23,6 +23,10 @@
   --tp-border-width: 1px;
   --tp-duration-state: 150ms;
   --tp-duration-overlay: 200ms;
+  --tp-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --tp-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --tp-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --tp-press-scale: 0.98;
   --tp-control-height-sm: 28px;
   --tp-control-height-md: 32px;
   --tp-control-height-lg: 36px;
@@ -261,5 +265,6 @@
   :root {
     --tp-duration-state: 0ms;
     --tp-duration-overlay: 0ms;
+    --tp-press-scale: 1;
   }
 }

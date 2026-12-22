@@ -15,7 +15,7 @@ export function toDesignMd(tokens, { name = '项目设计系统', prefix = 'tp' 
   }
   const cleanName = String(name ?? '').replace(/\r?\n+/g, ' ').trim() || '项目设计系统';
   const { knobs } = tokens.meta;
-  const { typography, space, radius, borderWidth, motion } = tokens.base;
+  const { typography, space, radius, borderWidth, motion, easing, pressScale } = tokens.base;
   const { control, denseList } = tokens.components;
   const light = tokens.semantic.light;
   const dark = tokens.semantic.dark;
@@ -85,6 +85,12 @@ export function toDesignMd(tokens, { name = '项目设计系统', prefix = 'tp' 
     'motion:',
     `  state: "${motion.state}ms"`,
     `  overlay: "${motion.overlay}ms"`,
+    ...(easing ? [
+      `  easeStandard: "${easing.standard}"`,
+      `  easeEnter: "${easing.enter}"`,
+      `  easeExit: "${easing.exit}"`
+    ] : []),
+    ...(pressScale !== undefined ? [`  pressScale: ${pressScale}`] : []),
     '---',
     '',
     `# ${cleanName}`,
@@ -120,7 +126,7 @@ export function toDesignMd(tokens, { name = '项目设计系统', prefix = 'tp' 
     `- **间距阶梯**：${Object.values(space).join(' / ')}px，同组间距小于跨组间距。`,
     `- **圆角四档**：小组件 ${radius.sm}px、控件 ${radius.md}px、面板 ${radius.lg}px、弹窗 ${radius.xl}px。`,
     `- **控件高度**：小 ${control.height.sm}px、默认 ${control.height.md}px、大 ${control.height.lg}px；同排输入框与按钮共用高度。`,
-    `- **动效**：状态变化 ${motion.state}ms，浮层进出 ${motion.overlay}ms，遵从 \`prefers-reduced-motion: reduce\`。`,
+    `- **动效**：状态变化 ${motion.state}ms，浮层进出 ${motion.overlay}ms${easing ? `，缓动 \`--${prefix}-ease-standard\` / \`--${prefix}-ease-enter\` / \`--${prefix}-ease-exit\`` : ''}${pressScale !== undefined ? `，按压缩放 \`--${prefix}-press-scale\`（${pressScale}）` : ''}，遵从 \`prefers-reduced-motion: reduce\`。`,
     '',
     '## 组件与交互约定',
     '',

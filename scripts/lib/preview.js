@@ -39,7 +39,8 @@ function radiusVars(tokens, p) {
 function motionVars(tokens, p) {
   return {
     [`--${p}-duration-state`]: `${tokens.base.motion.state}ms`,
-    [`--${p}-duration-overlay`]: `${tokens.base.motion.overlay}ms`
+    [`--${p}-duration-overlay`]: `${tokens.base.motion.overlay}ms`,
+    [`--${p}-press-scale`]: String(tokens.base.pressScale ?? 1)
   };
 }
 

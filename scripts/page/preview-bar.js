@@ -73,6 +73,11 @@
     applyDataState(state.dataState);
     saveState(state);
     render();
+    try {
+      window.dispatchEvent(new CustomEvent('tasteprint:change', {
+        detail: { state: { ...state }, knobs: knobsPayload() }
+      }));
+    } catch {}
   }
 
   function knobsPayload() {

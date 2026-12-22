@@ -35,14 +35,14 @@
         <span class="code"></span>
       </div>
       <div class="actions">
-        <button type="button" class="icon theme" aria-label="切换深浅色" title="切换深浅色">
+        <button type="button" class="icon theme" aria-label="切换深浅色">
           <svg aria-hidden="true" viewBox="0 0 24 24" class="light"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1m0-14-1 1M6 18l-1 1"/></svg>
           <svg aria-hidden="true" viewBox="0 0 24 24" class="dark"><path d="M20.5 14A9 9 0 0 1 10 3.5a9 9 0 1 0 10.5 10.5Z"/></svg>
         </button>
         <button class="primary" form="editor">保存更改</button>
       </div>
     </header>
-    <form id="editor" class="editor">
+    <form id="editor" class="editor" novalidate>
       <div class="content">
         <h1><textarea class="title" rows="1" placeholder="输入任务标题" required aria-label="任务标题"></textarea></h1>
         <section class="section">
@@ -144,11 +144,13 @@
     }
 
     const save = document.querySelector('button[form]');
-    document.querySelector('form').onsubmit = event => {
+    const editorForm = document.querySelector('#editor');
+    bindFormValidation(editorForm, event => {
       event.preventDefault();
       save.textContent = '已保存';
-    };
-    document.querySelector('form').oninput = () => {
+      showToast('更改已保存');
+    });
+    editorForm.oninput = () => {
       save.textContent = '保存更改';
     };
   </script>

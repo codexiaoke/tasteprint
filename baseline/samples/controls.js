@@ -188,3 +188,138 @@ function dateControl(button, initial, fallback) {
     }
   });
 }
+
+function segmentedControl(group, initial, onChange) {
+  const buttons = [...group.querySelectorAll('button')];
+  let thumb = group.querySelector('.seg-thumb');
+  if (!thumb) {
+    thumb = document.createElement('span');
+    thumb.className = 'seg-thumb';
+    thumb.setAttribute('aria-hidden', 'true');
+    group.prepend(thumb);
+  }
+  function sync(index) {
+    const target = buttons[index] || buttons[0];
+    buttons.forEach((btn, i) => btn.setAttribute('aria-pressed', String(i === index)));
+    if (!target) return;
+    thumb.style.width = target.offsetWidth + 'px';
+    thumb.style.transform = `translateX(${target.offsetLeft}px)`;
+  }
+  let current = Math.max(0, initial || 0);
+  buttons.forEach((btn, i) => {
+    btn.onclick = () => {
+      if (i === current) return;
+      current = i;
+      sync(i);
+      if (onChange) onChange(i, btn.dataset.value ?? btn.textContent);
+    };
+  });
+  const resizeSync = () => sync(current);
+  requestAnimationFrame(resizeSync);
+  window.addEventListener('resize', resizeSync);
+  return index => { current = index; sync(index); };
+}
+
+let toastTimer = null;
+function showToast(message, { actionLabel = '', onAction = null, duration = 3600 } = {}) {
+  let el = document.querySelector('.toast[role="status"]');
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'toast';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    el.dataset.state = 'hidden';
+    document.body.append(el);
+  }
+  clearTimeout(toastTimer);
+  el.replaceChildren();
+  const text = document.createElement('span');
+  text.textContent = message;
+  el.append(text);
+  if (actionLabel && typeof onAction === 'function') {
+    const act = document.createElement('button');
+    act.type = 'button';
+    act.className = 'plain toast-action';
+    act.textContent = actionLabel;
+    act.onclick = () => {
+      clearTimeout(toastTimer);
+      el.dataset.state = 'hidden';
+      onAction();
+    };
+    el.append(act);
+  }
+  requestAnimationFrame(() => { el.dataset.state = 'open'; });
+  const scheduleHide = () => {
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.dataset.state = 'hidden'; }, duration);
+  };
+  el.onmouseenter = () => clearTimeout(toastTimer);
+  el.onmouseleave = scheduleHide;
+  scheduleHide();
+}
+
+function bindFormValidation(form, onValid) {
+  form.setAttribute('novalidate', '');
+  const fields = [...form.querySelectorAll('input, textarea')];
+  function clearError(input) {
+    input.removeAttribute('aria-invalid');
+    const host = input.closest('.field, .setting') || input.parentElement;
+    host?.querySelector('.field-error')?.remove();
+  }
+  function showError(input, msg) {
+    input.setAttribute('aria-invalid', 'true');
+    const host = input.closest('.field, .setting') || input.parentElement;
+    if (!host) return;
+    let err = host.querySelector('.field-error');
+    if (!err) {
+      err = document.createElement('span');
+      err.className = 'field-error';
+      err.setAttribute('role', 'alert');
+      host.append(err);
+    }
+    err.textContent = msg;
+  }
+  fields.forEach(input => input.addEventListener('input', () => clearError(input)));
+  form.addEventListener('submit', event => {
+    const submitter = event.submitter;
+    if (submitter && submitter.hasAttribute('formnovalidate')) return;
+    let firstBad = null;
+    for (const input of fields) {
+      clearError(input);
+      const val = input.value.trim();
+      let msg = '';
+      if (input.hasAttribute('required') && !val) msg = '请填写这一项';
+      else if (val && input.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) msg = '请输入正确的邮箱地址';
+      else if (val && input.pattern && !new RegExp(`^(?:${input.pattern})$`).test(input.value)) {
+        msg = input.getAttribute('data-error') || '格式不符合要求';
+      }
+      if (msg) {
+        showError(input, msg);
+        if (!firstBad) firstBad = input;
+      }
+    }
+    if (firstBad) {
+      event.preventDefault();
+      firstBad.focus();
+      return;
+    }
+    if (onValid) onValid(event);
+  });
+}
+
+function animateInsert(el) {
+  el.classList.add('list-enter');
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('list-enter')));
+}
+
+function animateRemove(el, done) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    el.remove();
+    if (done) done();
+    return;
+  }
+  el.classList.add('list-leave');
+  const finish = () => { el.remove(); if (done) done(); };
+  el.addEventListener('transitionend', finish, { once: true });
+  setTimeout(finish, 260);
+}
