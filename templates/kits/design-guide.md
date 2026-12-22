@@ -4,11 +4,13 @@
 
 ## 交付清单
 
+产物位置与[交付流程](../../workflows/deliver.md)一致。写前检查目标是否已存在（存在先问用户），首次写入带 `--no-overwrite`。
+
 | 文件 | 生成方式与用途 |
 |---|---|
-| `DESIGN.md` | 运行 `node <Tasteprint 目录>/scripts/tokens.mjs --input knobs.json --format design-md --prefix <简称> --name "<项目名>" --output DESIGN.md`，再补充本项目独有的页面结构、关键交互假设和核心组件约束。兼容 Google `DESIGN.md` 双层规范 |
-| `.tasteprint/tokens.dtcg.json` | 运行 `--format dtcg` 生成的标准 W3C DTCG 2025.10 参数文件，可直接交给 Figma、Style Dictionary、SwiftUI、Flutter 等工具链 |
-| `.tasteprint/theme.css` | 运行 `--format css --prefix <简称>` 生成的深浅色语义变量（Web / 套壳桌面项目可直接引用） |
+| `<项目根>/DESIGN.md` | `node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format design-md --prefix <简称> --name "<项目名>" --no-overwrite --output <项目根>/DESIGN.md`，再补充页面结构、关键交互假设和核心组件约束。兼容 Google `DESIGN.md` |
+| `<项目根>/.tasteprint/tokens.dtcg.json` | 同一脚本 `--format dtcg --no-overwrite`，W3C DTCG 参数文件，可交给 Figma、Style Dictionary、SwiftUI、Flutter 等 |
+| `<项目根>/.tasteprint/theme.css` | 同一脚本 `--format css --prefix <简称> --no-overwrite`，深浅色语义变量（Web / 套壳桌面可直接引用） |
 | 项目专属 `SKILL.md` | 按[项目专属 UI 指导技能模板](../docs/project-ui-skill.md)生成，写入用户确认的技能目录，指导后续 AI 按这套规范写代码 |
 | `.tasteprint/preview/` | 保留已确认的可点试用页面作为视觉与交互活样例（不删） |
 

@@ -1,18 +1,23 @@
 # 确认与记住偏好
 
-试用页面跑完[通用检查与评审](check-and-review.md)后，进入本阶段：用最省力的方式让用户确认方向，并沉淀可靠、可查、可反悔的个人偏好。
+用户看过[试用页面](preview-page.md)并回复后进入本阶段：确认方向，沉淀可查、可反悔的个人偏好。
 
-## 1. 展示推荐版本与关键假设（简洁说人话）
+## 1. 收到改动先同步
 
-交给用户三样直观的东西（不堆脚本名、内部路径与工程术语）：
+用户贴回“复制设定”的内容，或明确要求改某个旋钮时，立即：
 
-1. **可点试用页入口**（`.tasteprint/preview/index.html`）与预览截图；
-2. **3 句大白话关键取舍**（直接说影响最大的设计思路，如“首屏直接进任务列表，没塞一排用不上的统计卡”）；
-3. **仅列出真正拿不准的地方**（每次最多 2～3 个；用户本次明确说过、已确认的全局偏好、或网页准确量出的项都不重复问）。
+1. 回写 `.tasteprint/knobs.json`（只改对应字段，保持原结构）；
+2. 同时重跑两条命令更新试用页：
+   ```sh
+   node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format css --prefix tp --output .tasteprint/preview/theme.css
+   node "$SKILL_DIR/scripts/preview-bar.mjs" --input .tasteprint/knobs.json --prefix tp --mode light --output .tasteprint/preview/preview-bar.js
+   ```
+
+仍有分歧时只问真正拿不准的 2～3 处；本次明说过的、已确认的全局偏好和网页量准的项不重复问。
 
 ## 2. 分歧怎么给用户挑
 
-- **旋钮类分歧（疏密、圆角、冷暖、对比度、动效）**：直接请用户点试用页右下角 **“调样式”小调参条** 现场切换体验。调满意后点 **“复制设定”** 粘回对话；若 AI 连着浏览器，也可直接读 `window.__tasteprintPreview.getState()`。
+- **旋钮类分歧（疏密、圆角、冷暖、对比度、动效）**：直接请用户用试用页的 **“调样式”小调参条** 现场切换体验。调满意后点 **“复制设定”** 粘回对话；若 AI 连着浏览器，也可直接读 `window.__tasteprintPreview.getState()`。
 - **布局或大方向分歧**：由 Agent 做出两个等视口版本，截成一张左右并排的对比图发在对话里，让用户二选一。
 - **模糊反馈（如“太挤了”“有点灰”）**：先判断对应哪个旋钮，用调参条切换或出两档对比图确认幅度。
 
@@ -27,10 +32,10 @@
 | 纠正关键假设 | 写入项目 `.tasteprint/decisions.md`；属于普遍偏好时可同时记候选规则 |
 
 ```sh
-node <Tasteprint 目录>/scripts/taste.mjs record --input decision.json
+node "$SKILL_DIR/scripts/taste.mjs" record --input .tasteprint/work/decision.json
 ```
 
-`decision.json` 字段示例（明确选择 vs “你决定吧”自动拦截）：
+`.tasteprint/work/decision.json` 字段示例（明确选择 vs “你决定吧”自动拦截）：
 
 ```json
 {
@@ -66,8 +71,8 @@ node <Tasteprint 目录>/scripts/taste.mjs record --input decision.json
 用户随时可以说“看看你记了我的哪些偏好”或“把紧凑那条删掉/改掉”：
 
 ```sh
-node <Tasteprint 目录>/scripts/taste.mjs list
-node <Tasteprint 目录>/scripts/taste.mjs revoke --id D001 --reason "用户不再偏好紧凑"
+node "$SKILL_DIR/scripts/taste.mjs" list
+node "$SKILL_DIR/scripts/taste.mjs" revoke --id D001 --reason "用户不再偏好紧凑"
 ```
 
 撤回后 `taste.md` 立即重新生成，且 `decisions.jsonl` 保留完整记录便于追溯。
@@ -76,5 +81,5 @@ node <Tasteprint 目录>/scripts/taste.mjs revoke --id D001 --reason "用户不�
 
 确认满意后：
 1. 更新 `.tasteprint/direction.md` 与 `.tasteprint/decisions.md`（见[决策记录模板](../templates/docs/decisions.md)）；
-2. 用最终旋钮重跑一次 `scripts/tokens.mjs`，确保 `.tasteprint/preview/theme.css` 与最终选择完全同步；
+2. 确认 `.tasteprint/knobs.json` 与试用页已按第 1 节同步；
 3. 进入[选交付方式与交付验收](deliver.md)。

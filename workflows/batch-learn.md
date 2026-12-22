@@ -12,13 +12,13 @@
 
 ```sh
 # 方式 A：本地截图文件夹（自动按文件名排序扫描 png/jpg/webp/gif）
-node <Tasteprint 目录>/scripts/batch-learn.mjs init --source /path/to/screenshots --kind folder --batch-size 5
+node "$SKILL_DIR/scripts/batch-learn.mjs" init --source /path/to/screenshots --kind folder --batch-size 5
 
 # 方式 B：一组网址文件（每行一个 URL，或 JSON 数组）
-node <Tasteprint 目录>/scripts/batch-learn.mjs init --source urls.txt --kind urls --batch-size 5
+node "$SKILL_DIR/scripts/batch-learn.mjs" init --source urls.txt --kind urls --batch-size 5
 
 # 方式 C：画板 / 合集页（由浏览器逐批收集条目后 enqueue 入队）
-node <Tasteprint 目录>/scripts/batch-learn.mjs init --source https://... --kind board --batch-size 5
+node "$SKILL_DIR/scripts/batch-learn.mjs" init --source https://... --kind board --batch-size 5
 ```
 
 - 每次默认小批处理 **5～10 张**，进度自动落盘到 `~/.tasteprint/batch-state.json` 和可读的 `~/.tasteprint/progress.md`，换会话或中断后随时续学。
@@ -27,7 +27,7 @@ node <Tasteprint 目录>/scripts/batch-learn.mjs init --source https://... --kin
 ## 2. 取出下一小批并逐张拆解
 
 ```sh
-node <Tasteprint 目录>/scripts/batch-learn.mjs next
+node "$SKILL_DIR/scripts/batch-learn.mjs" next
 ```
 
 对批次内的每一张素材，复用[学参考](learn-reference.md)的只读拆解能力：
@@ -43,7 +43,7 @@ node <Tasteprint 目录>/scripts/batch-learn.mjs next
    - 不塞“白底黑字”“用了圆角”这类废话；没有新招数的图直接标记完成即可。
 4. **立刻落盘进度**：
    ```sh
-   node <Tasteprint 目录>/scripts/batch-learn.mjs mark --key "<素材标识>" --status done --page-type product --ref "<编号>" --techniques "T03,T04"
+   node "$SKILL_DIR/scripts/batch-learn.mjs" mark --key "<素材标识>" --status done --page-type product --ref "<编号>" --techniques "T03,T04"
    ```
 
 ## 3. 每批结束汇报

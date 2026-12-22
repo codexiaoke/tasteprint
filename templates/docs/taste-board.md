@@ -13,7 +13,7 @@
 
 ### 右栏：用学到的真实样式画出来的对照区
 
-引入同目录下由 `scripts/tokens.mjs --input knobs.json --format css --output theme.css` 生成的 `theme.css`，所有颜色、圆角、高度、字号**全部引用生成的 CSS 变量**，禁止手写死色值：
+引入同目录下由 `node "$SKILL_DIR/scripts/tokens.mjs" --input "$HOME/.tasteprint/references/<编号>/reference-knobs.json" --format css --output "$HOME/.tasteprint/references/<编号>/theme.css"` 生成的 `theme.css`，所有颜色、圆角、高度、字号**全部引用生成的 CSS 变量**，禁止手写死色值：
 
 1. **量身还原的小样例（核心）**
    按参考产品的真实类型画 1 块缩小版界面样例，而不是千篇一律的通用按钮表。例如：

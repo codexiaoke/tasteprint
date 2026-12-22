@@ -4,60 +4,47 @@
 
 > 隔离底线：试用页面只放在用户项目的 `.tasteprint/preview/`，绝不改用户现有的页面、样式和配置，不擅自修改 `.gitignore`。首次创建该目录时提醒用户一句：“这是临时试用页，默认不建议提交到仓库，交付后可以删掉或留本地”。
 
-## 1. 综合设计方向
+## 首轮清单
 
-1. 先检索本机技巧库，看是否有可直接复用的结构招数：
-   ```sh
-   node <Tasteprint 目录>/scripts/techniques.mjs search --query "<页面类型或问题>"
-   ```
-2. 用偏好合并脚本算出当前这组旋钮和每一项的来源（冲突优先级：本次要求 > 项目已定 > 本次参考 > 全局偏好 > 候选偏好 > 基准默认）：
-   ```sh
-   node <Tasteprint 目录>/scripts/taste.mjs resolve --reference knobs.json --output resolved.json --knobs merged-knobs.json
-   ```
-3. 按[设计方向模板](../templates/docs/direction.md)填写 `.tasteprint/direction.md`，写清 3～5 条普通话关键假设。
+1. 确认有 `.tasteprint/brief.md`（一句摘要即可，供后续评审读）。
+2. 尚无 `.tasteprint/knobs.json`，或本轮有新参考 / 新要求时，执行一次 `resolve`；否则跳过。
+3. 读 `.tasteprint/knobs.json` 生成 `theme.css` 与 `preview-bar.js`。
+4. 做 1 屏真实可点页。长文本、空态、复杂弹窗细节按需或交付前补齐。
+5. 跑 1 轮[快速检查](check-and-review.md)，修掉明显毛病，不启动独立评审。
+6. 交给用户，**结束本轮等待回复**，不自行进入确认或交付。
 
-## 2. 确定试用页范围与边界
-
-- **只做 1～2 屏最关键页面**：例如桌面对话软件做“有对话内容的主界面”和“空白新对话”；任务软件做“主列表”和“详情编辑”。方向确认后再扩展。
-- **提前指定现成组件库时**：如果用户一开始就说明要用 Ant Design（或项目已安装），试用页贴近该组件库的能力边界来做（项目已装时可直接用它搭试用页），避免确认与交付落差过大。否则一律用纯 HTML/CSS，双击即开、零安装。
-
-## 3. 生成样式与小调参条
+## 1. 合并旋钮（仅清单第 2 步需要时）
 
 ```sh
-node <Tasteprint 目录>/scripts/tokens.mjs --input knobs.json --format css --prefix tp --output .tasteprint/preview/theme.css
-node <Tasteprint 目录>/scripts/preview-bar.mjs --input knobs.json --prefix tp --mode light --output .tasteprint/preview/preview-bar.js
+node "$SKILL_DIR/scripts/taste.mjs" resolve --project "<项目名>" \
+  --reference "$HOME/.tasteprint/references/<编号>/reference-knobs.json" \
+  --output .tasteprint/work/resolved.json --knobs .tasteprint/knobs.json
 ```
 
-- 试用页面里的所有颜色、字号、圆角、间距、控件高度与动效全部引用 `theme.css` 里的 `--tp-*` 变量，**禁止在页面样式里写死颜色和尺寸**。
-- 在每个 HTML 页面 `</body>` 前引入 `<script src="preview-bar.js"></script>`。小调参条在 Shadow DOM 中运行，默认收成右下角极轻胶囊「调样式 | ⇄」（点 `⇄` 可一键挪到左下角避免挡住页面右下角按钮），交付时绝不带走。
-- 页面底部右侧若有主要操作按钮（如“发送评论”），适当留出底部余量或提醒用户可点 `⇄` 把小调参条挪开。
+- 无参考时去掉 `--reference`；不要把 `.tasteprint/knobs.json` 当参考传回去。
+- 有本次明确要求（含用户之前在本项目调定的值）加 `--explicit .tasteprint/work/explicit.json`；有设计方向取值加 `--direction .tasteprint/work/direction.json`。
+- 优先级：本次要求 > 项目已定 > 本次参考 > 全局偏好 > 候选偏好 > 基准默认。
 
-## 4. 编写可试用内容与交互
+动手前想好布局与 3～5 条关键假设（见[设计方向模板](../templates/docs/direction.md)，文件 `.tasteprint/direction.md` 可在出页后补写）；需要现成招数时用 `node "$SKILL_DIR/scripts/techniques.mjs" search --query "<页面类型或问题>"`。
 
-1. **真实业务文案**：按用户的产品编接近真实的内容，不用“示例标题”“Lorem ipsum”这类占位字。
-2. **接入数据状态钩子（配合小调参条一键切换）**：
-   - 在同一页里用 `data-tp-when="normal long"` 标出有内容的主体，用 `data-tp-when="empty"` 标出空状态（含恢复入口），用 `data-tp-long="超长标题或无空格长串..."` 标出关键标题/名称。用户点小调参条的“正常 / 超长 / 空态”即可原地检验排版抗压能力，不用写三份重复页面。
-   - 如果主体或空态容器设置了 `display: flex` 或 `grid`，请在页面 CSS 顶部加上 `[hidden] { display: none !important; }`，避免覆盖原生 `hidden` 隐藏行为。
-3. **必备可点交互**：
-   - 侧栏/标签页能真实切换；
-   - 菜单、下拉选择、弹窗能正常打开关闭，键盘 Tab 焦点清晰、弹窗关闭后焦点返回；
-   - 输入框能输入，发消息或提交操作后给出一条合情合理的假回复或状态反馈（不接后台、不写业务数据）；
-   - 所有表单控件统一用项目样式，不用浏览器默认丑外观；不用文字头像和 emoji 当图标。
+## 2. 生成样式与小调参条
 
-## 5. 反“默认 AI 样板”自查
+```sh
+node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format css --prefix tp --output .tasteprint/preview/theme.css
+node "$SKILL_DIR/scripts/preview-bar.mjs" --input .tasteprint/knobs.json --prefix tp --mode light --output .tasteprint/preview/preview-bar.js
+```
 
-写完先反问自己一遍：
-- 把文案换成别的产品，这页是不是看起来一模一样？
-- 有没有多余的渐变、发光、大面积卡片套卡片、或首页硬塞一排无用统计卡？
-- 确实体现了参考里的结构节奏与用户在意的部分吗？
+- 页面里的颜色、字号、圆角、间距、控件高度与动效全部引用 `theme.css` 的 `--tp-*` 变量，不写死。
+- 每个 HTML 页面 `</body>` 前引入 `<script src="preview-bar.js"></script>`。调参条默认收成右下角“调样式”胶囊，可用旁边的图标按钮挪到左下角；页面右下角有主要按钮时留出底部余量。交付时不带走。
 
-## 6. 轻量自查后再给用户（简洁交付，不堆技术细节）
+## 3. 页面内容与交互
 
-给用户看试用页之前，按[通用检查与评审](check-and-review.md)的**试用阶段快速检查**跑 1 轮并修掉明显毛病即可（默认先不跑耗时较长的独立评审子代理）。
+- **范围**：首轮 1 屏，方向确认后再扩展到第 2 屏。用户指定或项目已装现成组件库时，贴近其能力边界；否则用纯 HTML/CSS，双击即开。
+- **真实业务文案**，不用“示例标题”“Lorem ipsum”。
+- **可点交互**：侧栏/标签能切换，菜单与弹窗能开合且焦点返回，输入与提交有假反馈（不接后台）。控件用项目样式，不用浏览器默认外观；不用文字图标和 emoji。
+- **状态钩子**（补齐长文本/空态时）：主体标 `data-tp-when="normal long"`，空状态标 `data-tp-when="empty"`（含恢复入口），关键标题标 `data-tp-long="超长串"`，调参条即可一键切换。这些容器用了 `flex`/`grid` 时加 `[hidden] { display: none !important; }`。
+- **反 AI 样板自查**：换个产品文案后是否一模一样？有没有多余渐变、发光、卡片套卡片、无用统计卡？用户在意的参考特点体现了吗？
 
-把结果交给用户时，用大白话只说最关心的 3 件事（不报脚本名、内部文档路径和检查规则术语）：
-1. **打开方式与预览图**：给出 `.tasteprint/preview/index.html` 路径与截图，顺带提醒一句这是临时试用页，交付后可删；
-2. **3 句设计取舍**：讲清布局思路、参考里哪些保留哪些刻意去掉、还有哪 1～2 处拿不准想听意见；
-3. **怎么现场调**：点角落“调样式”可切换深浅色、疏密、圆角、超长与空态，挡住按钮点 `⇄` 挪到另一边。
+## 4. 交给用户
 
-随后进入[确认与记住偏好](confirm-taste.md)。
+按 [SKILL.md 的首轮回复](../SKILL.md)给预览图与 `.tasteprint/preview/index.html`、3 句设计取舍、一句“调样式”用法，首次创建试用目录时顺带说明“这是临时试用页，建议不提交，交付后可删”。然后停下。用户回复后进入[确认与记住偏好](confirm-taste.md)。

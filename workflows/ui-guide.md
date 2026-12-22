@@ -1,16 +1,18 @@
 # UI 指导（只诊断、给改法和定规范，不改业务代码）
 
-当用户说“帮我看看这个界面哪里不对”“怎么排更好看”“帮我定一套 UI 规范”，**不要求改业务代码**时走本流程。全程只读分析，绝不擅自改动用户的页面或组件源码。
+当用户说“帮我看看这个界面哪里不对”“怎么排更好看”“帮我定一套 UI 规范”，**不要求改业务代码**时走本流程，绝不改动页面或组件源码。模式 A 严格只读；只有用户明确要求落盘文档时，模式 B 才写文件。
 
-## 模式 A：诊断现有页面（先测后评、带数字给改法）
+## 模式 A：诊断现有页面（严格只读，带数字给改法）
+
+不在项目里写任何文件；检查报告与截图放系统临时目录。
 
 1. **明确核对目标**：弄清用户最想改善的页面和核心任务（如“列表太乱”“窄窗口不好用”“看起来粗糙”）。
 2. **能跑程序检查就先跑**（网页或 Electron 调试端口）：
-   - 按[通用检查与评审](check-and-review.md)跑 `audit-page.js`（常规宽 1280px 与窄窗 960px，浅色与深色）；
+   - 按[通用检查与评审](check-and-review.md)跑检查（常规宽 1280px 与窄窗 960px，浅色与深色；报告改存临时目录）；
    - 如需指出页面具体位置，调用 `window.__tasteprintHighlight.show(summary.issues)` 画编号红框截图，截完立刻调用 `window.__tasteprintHighlight.clear()` 清理，不留任何痕迹。
 3. **查技巧库找对症招数**：
    ```sh
-   node <Tasteprint 目录>/scripts/techniques.mjs search --query "<观察到的问题>"
+   node "$SKILL_DIR/scripts/techniques.mjs" search --query "<观察到的问题>"
    ```
 4. **交付诊断报告（简洁、带数字、最多 10 条）**：
    - 按影响排序（阻断使用 > 明显粗糙 > 细节），每条写清：**位置 + 实测证据（数字/截图编号） + 具体改法 + 改完怎么复测**；
@@ -24,7 +26,10 @@
    - **页面骨架与信息优先级**（首屏放什么、次栏何时收起）；
    - **关键状态清单**（空状态、无结果、加载中、出错、超长文本、键盘焦点）；
    - **组件选型与避坑红线**（优先复用已有组件，不重复造轮子）。
-3. 若用户希望沉淀成长期文档，按[纯设计指导模板](../templates/kits/design-guide.md)导出 `DESIGN.md`、`tokens.dtcg.json` 和项目专属 `SKILL.md`（零改动业务代码）。
+3. 默认在对话里给出。**用户明确要求落盘文档时**才写：
+   - 先确认目标路径，已有文件不覆盖；
+   - 旋钮读项目已有的 `.tasteprint/knobs.json`；没有则先 `mkdir -p .tasteprint/work`，再执行 `node "$SKILL_DIR/scripts/taste.mjs" resolve --project "<项目名>" --output .tasteprint/work/resolved.json --knobs .tasteprint/knobs.json`；
+   - 按[纯设计指导模板](../templates/kits/design-guide.md)产出 `DESIGN.md`、参数文件和项目专属 `SKILL.md`。
 
 ## 停止条件
 
