@@ -1,0 +1,49 @@
+# 确认与记住偏好
+
+试用页面跑完[通用检查与评审](check-and-review.md)后，进入本阶段：用最省力的方式让用户确认方向，并沉淀可靠、可查、可反悔的个人偏好。
+
+## 1. 展示推荐版本与关键假设
+
+交给用户三样东西：
+
+1. **可点试用页入口**（`.tasteprint/preview/index.html`）以及几句话自查汇报；
+2. **3～5 条普通话关键假设**（直接说影响最大的设计取舍，如“首屏直接进当前对话，不放一排统计卡”）；
+3. **仅列出真正拿不准的地方**（每次最多 3 个；用户本次明确说过、已确认的全局偏好、或网页准确量出的项都不重复问）。
+
+## 2. 分歧怎么给用户挑
+
+- **旋钮类分歧（疏密、圆角、冷暖、对比度、动效）**：直接请用户点试用页右下角 **“调样式”小调参条** 现场切换体验。调满意后点 **“复制设定”** 粘回对话；若 AI 连着浏览器，也可直接读 `window.__tasteprintPreview.getState()`。
+- **布局或大方向分歧**：由 Agent 做出两个等视口版本，截成一张左右并排的对比图发在对话里，让用户二选一。
+- **模糊反馈（如“太挤了”“有点灰”）**：先判断对应哪个旋钮，用调参条切换或出两档对比图确认幅度。
+
+## 3. 记住偏好（严格守住边界）
+
+| 用户反应 | 怎么记 |
+|---|---|
+| 调参条选定、二选一或明确表态 | 用 `scripts/taste.mjs record` 记为 `candidate`（候选偏好），附项目名、页面和原话 |
+| 不同项目连续 2 次选同一方向 | 脚本返回 `upgradeSuggestion` 后，主动问用户“要不要升级为长期全局偏好？”，同意后记为 `global` |
+| 某次项目要求与全局偏好冲突 | 按项目要求走（`scope: "project"`），**不动全局偏好**，顺嘴提醒一句“这次按项目用了 X，没改你平时的 Y” |
+| “你决定吧”或仅发了参考图 | 采用推荐值，**绝不记入个人偏好**（`sourceKind: "deferred"`） |
+| 纠正关键假设 | 写入项目 `.tasteprint/decisions.md`；属于普遍偏好时可同时记候选规则 |
+
+```sh
+node <Tasteprint 目录>/scripts/taste.mjs record --input decision.json
+```
+
+## 4. 查看、修改与撤回偏好
+
+用户随时可以说“看看你记了我的哪些偏好”或“把紧凑那条删掉/改掉”：
+
+```sh
+node <Tasteprint 目录>/scripts/taste.mjs list
+node <Tasteprint 目录>/scripts/taste.mjs revoke --id D001 --reason "用户不再偏好紧凑"
+```
+
+撤回后 `taste.md` 立即重新生成，且 `decisions.jsonl` 保留完整记录便于追溯。
+
+## 5. 收尾落盘
+
+确认满意后：
+1. 更新 `.tasteprint/direction.md` 与 `.tasteprint/decisions.md`（见[决策记录模板](../templates/docs/decisions.md)）；
+2. 用最终旋钮重跑一次 `scripts/tokens.mjs`，确保 `.tasteprint/preview/theme.css` 与最终选择完全同步；
+3. 进入[选交付方式与交付验收](deliver.md)。
