@@ -1,0 +1,218 @@
+// Tasteprint 试用页面小调参条模板（仅用于 .tasteprint/preview/，交付时自动不带走）
+(() => {
+  const DATA = /*__TASTEPRINT_DATA__*/null;
+  if (!DATA || DATA.kind !== 'tasteprint-preview-data') return;
+  const STORAGE_KEY = 'tasteprint-preview:' + (location.pathname || 'local');
+  const LABELS = {
+    mode: { light: '浅色', dark: '深色' },
+    density: { compact: '紧凑', standard: '标准', comfortable: '宽松' },
+    neutral: { cool: '偏冷', neutral: '中性', warm: '偏暖' },
+    contrast: { soft: '柔和', standard: '标准', strong: '强烈' },
+    motion: { none: '无', restrained: '克制', rich: '丰富' },
+    dataState: { normal: '正常', long: '超长内容', empty: '空状态' }
+  };
+
+  function loadSaved() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch { return null; }
+  }
+
+  function saveState(s) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch {}
+  }
+
+  let state = { ...DATA.initial, ...(loadSaved() || {}) };
+  if (!DATA.maps.density[state.density]) state.density = DATA.initial.density;
+  if (!DATA.maps.radius[String(state.radius)]) state.radius = DATA.initial.radius;
+  if (!DATA.maps.motion[state.motion]) state.motion = DATA.initial.motion;
+  if (!LABELS.neutral[state.neutral]) state.neutral = DATA.initial.neutral;
+  if (!LABELS.contrast[state.contrast]) state.contrast = DATA.initial.contrast;
+  if (state.mode !== 'light' && state.mode !== 'dark') state.mode = DATA.initial.mode;
+  if (!LABELS.dataState[state.dataState]) state.dataState = 'normal';
+
+  function applyVars(vars) {
+    const root = document.documentElement.style;
+    for (const [k, v] of Object.entries(vars)) root.setProperty(k, v);
+  }
+
+  function applyDataState(kind) {
+    document.documentElement.dataset.tpState = kind;
+    for (const el of document.querySelectorAll('[data-tp-when]')) {
+      const allowed = el.getAttribute('data-tp-when').split(/\s+/);
+      el.hidden = !allowed.includes(kind);
+    }
+    for (const el of document.querySelectorAll('[data-tp-long]')) {
+      if (!Object.hasOwn(el.dataset, 'tpNormal')) el.dataset.tpNormal = el.textContent;
+      el.textContent = kind === 'long' ? el.dataset.tpLong : el.dataset.tpNormal;
+    }
+  }
+
+  function apply() {
+    document.documentElement.dataset.theme = state.mode;
+    applyVars(DATA.maps.density[state.density]);
+    applyVars(DATA.maps.radius[String(state.radius)]);
+    applyVars(DATA.maps.motion[state.motion]);
+    const key = state.neutral + '|' + state.contrast + '|' + state.mode;
+    applyVars(DATA.maps.palette[key] || DATA.maps.palette[DATA.initial.neutral + '|' + DATA.initial.contrast + '|light']);
+    applyDataState(state.dataState);
+    saveState(state);
+    render();
+  }
+
+  function knobsPayload() {
+    return {
+      density: state.density,
+      radius: Number(state.radius),
+      neutral: state.neutral,
+      accent: state.accent,
+      contrast: state.contrast,
+      motion: state.motion
+    };
+  }
+
+  function summaryText() {
+    return [
+      '我把试用页调成了这组风格：',
+      LABELS.mode[state.mode] + '、' + LABELS.density[state.density] + '、圆角 ' + state.radius + '×、' +
+        LABELS.neutral[state.neutral] + '灰、对比度' + LABELS.contrast[state.contrast] + '、动效' + LABELS.motion[state.motion] + '。',
+      JSON.stringify(knobsPayload())
+    ].join('\n');
+  }
+
+  let open = false;
+  let host = null;
+  let shadow = null;
+  let fallbackBox = null;
+  let toastText = '';
+
+  function setState(patch) {
+    state = { ...state, ...patch };
+    apply();
+  }
+
+  function reset() {
+    state = { ...DATA.initial };
+    apply();
+  }
+
+  function copySummary() {
+    const text = summaryText();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        toastText = '已复制，直接粘贴到对话即可';
+        render();
+        setTimeout(() => { toastText = ''; render(); }, 2200);
+      }).catch(() => showFallback(text));
+    } else {
+      showFallback(text);
+    }
+  }
+
+  function showFallback(text) {
+    toastText = '请手动复制下方设定';
+    render();
+    if (fallbackBox) {
+      fallbackBox.hidden = false;
+      fallbackBox.value = text;
+      fallbackBox.focus();
+      fallbackBox.select();
+    }
+  }
+
+  function rowHtml(label, key, options) {
+    const btns = options.map(([val, text]) => {
+      const active = String(state[key]) === String(val);
+      return '<button type="button" data-k="' + key + '" data-v="' + val + '" aria-pressed="' + active + '">' + text + '</button>';
+    }).join('');
+    return '<div class="row"><span class="lbl">' + label + '</span><div class="grp">' + btns + '</div></div>';
+  }
+
+  function render() {
+    if (!shadow) return;
+    const isDark = state.mode === 'dark';
+    const bg = isDark ? '#18181A' : '#FFFFFF';
+    const fg = isDark ? '#F1F1F3' : '#18181B';
+    const muted = isDark ? '#A1A1AA' : '#52525B';
+    const border = isDark ? '#2E2E32' : '#E4E4E7';
+    const activeBg = isDark ? '#F4F4F5' : '#18181B';
+    const activeFg = isDark ? '#18181B' : '#FFFFFF';
+    const radiiOpts = DATA.radii.map(r => [String(r), r + '×']);
+
+    shadow.innerHTML = '<style>' +
+      ':host{position:fixed;right:14px;bottom:14px;z-index:2147483647;font:12px/1.4 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:' + fg + ';}' +
+      '*{box-sizing:border-box;font-family:inherit;}' +
+      '.pill{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:1px solid ' + border + ';background:' + bg + ';color:' + fg + ';cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.16);font-weight:500;}' +
+      '.panel{width:304px;background:' + bg + ';border:1px solid ' + border + ';border-radius:10px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.22);}' +
+      '.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-weight:600;font-size:12.5px;}' +
+      '.close{border:none;background:transparent;color:' + muted + ';cursor:pointer;padding:2px 6px;border-radius:4px;}' +
+      '.row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;}' +
+      '.lbl{color:' + muted + ';white-space:nowrap;font-size:11.5px;}' +
+      '.grp{display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end;}' +
+      'button[data-k]{height:24px;padding:0 7px;border-radius:5px;border:1px solid ' + border + ';background:transparent;color:' + fg + ';cursor:pointer;font-size:11.5px;}' +
+      'button[aria-pressed="true"]{background:' + activeBg + ';color:' + activeFg + ';border-color:' + activeBg + ';}' +
+      '.foot{display:flex;gap:6px;margin-top:10px;padding-top:9px;border-top:1px solid ' + border + ';}' +
+      '.act{flex:1;height:28px;border-radius:6px;border:1px solid ' + border + ';background:transparent;color:' + fg + ';cursor:pointer;font-weight:500;font-size:12px;}' +
+      '.act.pri{background:' + activeBg + ';color:' + activeFg + ';border-color:' + activeBg + ';}' +
+      '.toast{margin-top:6px;font-size:11.5px;color:' + muted + ';}' +
+      'textarea{width:100%;margin-top:6px;height:66px;font-size:11px;border:1px solid ' + border + ';border-radius:5px;padding:5px;background:transparent;color:' + fg + ';resize:none;}' +
+      '</style>' +
+      (open ? (
+        '<div class="panel" role="dialog" aria-label="Tasteprint 样式调参">' +
+          '<div class="head"><span>调样式（仅试用，交付不带走）</span><button type="button" class="close" data-act="toggle">收起</button></div>' +
+          rowHtml('主题', 'mode', [['light', '浅色'], ['dark', '深色']]) +
+          rowHtml('疏密', 'density', [['compact', '紧凑'], ['standard', '标准'], ['comfortable', '宽松']]) +
+          rowHtml('圆角', 'radius', radiiOpts) +
+          rowHtml('灰阶', 'neutral', [['cool', '偏冷'], ['neutral', '中性'], ['warm', '偏暖']]) +
+          rowHtml('对比', 'contrast', [['soft', '柔和'], ['standard', '标准'], ['strong', '强烈']]) +
+          rowHtml('动效', 'motion', [['none', '无'], ['restrained', '克制'], ['rich', '丰富']]) +
+          rowHtml('数据', 'dataState', [['normal', '正常'], ['long', '超长'], ['empty', '空态']]) +
+          '<div class="foot">' +
+            '<button type="button" class="act pri" data-act="copy">复制设定</button>' +
+            '<button type="button" class="act" data-act="reset">还原</button>' +
+          '</div>' +
+          (toastText ? '<div class="toast">' + toastText + '</div>' : '') +
+          '<textarea hidden readonly aria-label="设定摘要"></textarea>' +
+        '</div>'
+      ) : '<button type="button" class="pill" data-act="toggle">调样式</button>');
+
+    fallbackBox = shadow.querySelector('textarea');
+    shadow.querySelectorAll('button[data-k]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.k;
+        const v = k === 'radius' ? Number(btn.dataset.v) : btn.dataset.v;
+        setState({ [k]: v });
+      });
+    });
+    shadow.querySelectorAll('button[data-act]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.act === 'toggle') { open = !open; toastText = ''; render(); }
+        else if (btn.dataset.act === 'copy') copySummary();
+        else if (btn.dataset.act === 'reset') reset();
+      });
+    });
+  }
+
+  function mount() {
+    if (host) return;
+    host = document.createElement('div');
+    host.setAttribute('data-tasteprint-preview-bar', '');
+    shadow = host.attachShadow({ mode: 'open' });
+    document.body.appendChild(host);
+    apply();
+  }
+
+  window.__tasteprintPreview = {
+    getState: () => ({ ...state, knobs: knobsPayload() }),
+    setState,
+    reset,
+    summary: summaryText,
+    destroy: () => { if (host) { host.remove(); host = null; shadow = null; } }
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
+  else mount();
+})();

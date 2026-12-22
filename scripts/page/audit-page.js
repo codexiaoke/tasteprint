@@ -1,0 +1,535 @@
+// Tasteprint page auditor (self-contained browser expression).
+// Read-only: evaluates rendered styles, layout, contrast, controls, CJK typography, and focus.
+// Exposes window.__tasteprintHighlight = { show(issues), clear() } for optional visual evidence.
+(() => {
+  const LIMIT = 4000;
+  const OVERLAP_LIMIT = 350;
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const colorCache = new Map();
+  const styleCache = new Map();
+  const bgCache = new Map();
+  const WHITE = [255, 255, 255, 1];
+
+  const style = el => {
+    if (!styleCache.has(el)) styleCache.set(el, getComputedStyle(el));
+    return styleCache.get(el);
+  };
+
+  function rgba(value) {
+    if (!value || value === 'transparent' || value === 'none') return [0, 0, 0, 0];
+    if (colorCache.has(value)) return colorCache.get(value);
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = '#000000';
+    ctx.fillStyle = value;
+    ctx.fillRect(0, 0, 1, 1);
+    const d = ctx.getImageData(0, 0, 1, 1).data;
+    const res = [d[0], d[1], d[2], d[3] / 255];
+    colorCache.set(value, res);
+    return res;
+  }
+
+  const over = (top, bottom) => top[3] >= 1 ? top
+    : [0, 1, 2].map(i => top[i] * top[3] + bottom[i] * (1 - top[3])).concat(1);
+  const linear = v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  const luminance = c => 0.2126 * linear(c[0] / 255) + 0.7152 * linear(c[1] / 255) + 0.0722 * linear(c[2] / 255);
+  const contrast = (a, b) => {
+    const la = luminance(a);
+    const lb = luminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  };
+  const hex = c => '#' + c.slice(0, 3)
+    .map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+  const round = (n, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
+
+  function rootBackground() {
+    const scheme = style(document.documentElement).colorScheme || '';
+    const theme = document.documentElement.dataset.theme;
+    if (theme === 'dark' || (/dark/.test(scheme) && !/light/.test(scheme))) return [18, 18, 18, 1];
+    return WHITE;
+  }
+
+  function background(el) {
+    if (!el) return rootBackground();
+    if (bgCache.has(el)) return bgCache.get(el);
+    const own = rgba(style(el).backgroundColor);
+    const res = own[3] > 0 ? over(own, background(el.parentElement)) : background(el.parentElement);
+    bgCache.set(el, res);
+    return res;
+  }
+
+  function surfaceContrast(node, outerBg) {
+    const s = style(node);
+    const hasShadow = s.boxShadow !== 'none';
+    const bTop = parseFloat(s.borderTopWidth) || 0;
+    const bBot = parseFloat(s.borderBottomWidth) || 0;
+    const bTopCol = bTop > 0 && s.borderTopStyle !== 'none' ? over(rgba(s.borderTopColor), outerBg) : null;
+    const bBotCol = bBot > 0 && s.borderBottomStyle !== 'none' ? over(rgba(s.borderBottomColor), outerBg) : null;
+    const ownFill = rgba(s.backgroundColor);
+    const fillCol = ownFill[3] > 0 ? over(ownFill, outerBg) : null;
+    const cr = Math.max(
+      bTopCol ? contrast(bTopCol, outerBg) : 1,
+      bBotCol ? contrast(bBotCol, outerBg) : 1,
+      fillCol ? contrast(fillCol, outerBg) : 1
+    );
+    return { cr, hasShadow };
+  }
+
+  function selectorOf(el) {
+    if (!el || el.nodeType !== 1) return '';
+    if (el.id) return '#' + el.id;
+    const tag = el.tagName.toLowerCase();
+    const cls = typeof el.className === 'string'
+      ? el.className.trim().split(/\s+/).filter(Boolean).slice(0, 2).join('.')
+      : '';
+    return cls ? `${tag}.${cls}` : tag;
+  }
+
+  function clipRect(r, bounds) {
+    const left = Math.max(r.left, bounds.left);
+    const right = Math.min(r.right, bounds.right);
+    const top = Math.max(r.top, bounds.top);
+    const bottom = Math.min(r.bottom, bounds.bottom);
+    const width = right - left;
+    const height = bottom - top;
+    return width > 1 && height > 1 ? { left, right, top, bottom, width, height } : null;
+  }
+
+  function clipToOverflowAncestors(rawRect, el) {
+    let rect = {
+      left: rawRect.left, right: rawRect.right, top: rawRect.top,
+      bottom: rawRect.bottom, width: rawRect.width, height: rawRect.height
+    };
+    let cur = el;
+    while (cur && cur.nodeType === 1) {
+      const c = style(cur);
+      const clipX = c.overflowX === 'hidden' || c.overflowX === 'clip' || c.overflowX === 'auto' || c.overflowX === 'scroll';
+      const clipY = c.overflowY === 'hidden' || c.overflowY === 'clip' || c.overflowY === 'auto' || c.overflowY === 'scroll';
+      if (clipX || clipY) {
+        const cr = cur.getBoundingClientRect();
+        const box = {
+          left: clipX ? cr.left : -1e9,
+          right: clipX ? cr.right : 1e9,
+          top: clipY ? cr.top : -1e9,
+          bottom: clipY ? cr.bottom : 1e9
+        };
+        rect = clipRect(rect, box);
+        if (!rect) return null;
+      }
+      cur = cur.parentElement;
+    }
+    return rect;
+  }
+
+  function boxOf(rect) {
+    return {
+      x: Math.round(rect.left),
+      y: Math.round(rect.top),
+      width: Math.round(rect.width),
+      height: Math.round(rect.height)
+    };
+  }
+
+  function inFloatingLayer(el) {
+    let cur = el;
+    while (cur && cur.nodeType === 1) {
+      const role = cur.getAttribute('role');
+      if (cur.tagName === 'DIALOG' || cur.hasAttribute('popover') ||
+        role === 'dialog' || role === 'menu' || role === 'listbox' || role === 'tooltip') {
+        return cur;
+      }
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+
+  function isDisabled(el) {
+    return Boolean(el.disabled || el.getAttribute('aria-disabled') === 'true' || el.closest('[aria-disabled="true"], fieldset:disabled'));
+  }
+
+  function accessibleName(el) {
+    const label = el.getAttribute('aria-label');
+    if (label && label.trim()) return label.trim();
+    const labelledBy = el.getAttribute('aria-labelledby');
+    if (labelledBy) {
+      const text = labelledBy.split(/\s+/).map(id => document.getElementById(id)?.textContent || '').join(' ').trim();
+      if (text) return text;
+    }
+    if (el.getAttribute('title')?.trim()) return el.getAttribute('title').trim();
+    const img = el.querySelector('img[alt]');
+    if (img && img.getAttribute('alt').trim()) return img.getAttribute('alt').trim();
+    const svgTitle = el.querySelector('svg title');
+    if (svgTitle && svgTitle.textContent.trim()) return svgTitle.textContent.trim();
+    return el.textContent.trim();
+  }
+
+  const issues = [];
+  const push = issue => issues.push(issue);
+
+  // 1. Horizontal scroll check on root viewport.
+  const docEl = document.documentElement;
+  if (docEl.scrollWidth > docEl.clientWidth + 1) {
+    push({
+      rule: 'check:horizontal-scroll',
+      severity: 'blocking',
+      selector: 'html',
+      message: `页面出现横向滚动（内容宽 ${docEl.scrollWidth}px，窗口宽 ${docEl.clientWidth}px）`,
+      fix: '检查超宽块或固定宽度元素，允许文本列收缩（min-width: 0）或改用自适应布局',
+      box: { x: 0, y: 0, width: docEl.clientWidth, height: Math.min(docEl.clientHeight, 60) }
+    });
+  }
+
+  const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'META', 'LINK', 'TITLE']);
+  const NATIVE_INPUTS = new Set(['checkbox', 'radio', 'date', 'time', 'datetime-local', 'month', 'week', 'range', 'file']);
+  const INTERACTIVE_ROLES = new Set(['button', 'link', 'tab', 'menuitem', 'option', 'switch', 'checkbox', 'radio', 'combobox']);
+
+  const all = document.body ? [document.body, ...document.body.querySelectorAll('*')] : [];
+  let visited = 0;
+  let hasCjk = false;
+  const overlapItems = [];
+
+  for (const el of all) {
+    if (visited >= LIMIT) break;
+    if (el.hasAttribute && (el.hasAttribute('data-tasteprint-preview-bar') || el.hasAttribute('data-tasteprint-audit-overlay'))) {
+      continue;
+    }
+    if (el.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')) continue;
+    if (SKIP.has(el.tagName) || (el.closest('svg') && el.tagName.toLowerCase() !== 'svg')) continue;
+    const cs = style(el);
+    if (cs.display === 'none' || cs.visibility !== 'visible' || cs.opacity === '0') continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+    visited += 1;
+
+    const bg = background(el);
+    const parentBg = background(el.parentElement);
+    const sel = selectorOf(el);
+    const tag = el.tagName;
+    const role = el.getAttribute('role');
+    const isHiddenProxy = el.getAttribute('tabindex') === '-1' && el.getAttribute('aria-hidden') === 'true';
+    const isInteractive = !isHiddenProxy && (
+      tag === 'BUTTON' || (tag === 'A' && el.hasAttribute('href')) ||
+      tag === 'SELECT' || tag === 'TEXTAREA' ||
+      (tag === 'INPUT' && (el.getAttribute('type') || 'text').toLowerCase() !== 'hidden') ||
+      INTERACTIVE_ROLES.has(role)
+    );
+
+    // Collect direct text nodes (clipped to overflow ancestors so ellipsis/line-clamp don't false-overlap).
+    let directText = '';
+    const textRects = [];
+    for (const node of el.childNodes) {
+      if (node.nodeType !== 3) continue;
+      const t = node.textContent.trim();
+      if (!t) continue;
+      directText += (directText ? ' ' : '') + t;
+      if (!isHiddenProxy && overlapItems.length < OVERLAP_LIMIT) {
+        try {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const r = range.getBoundingClientRect();
+          if (r.width > 1 && r.height > 1) {
+            const clipped = clipToOverflowAncestors(r, el);
+            if (clipped) textRects.push(clipped);
+          }
+        } catch {}
+      }
+    }
+
+    if (directText) {
+      const cjkHere = /[\u3400-\u9FFF]/.test(directText);
+      if (cjkHere) hasCjk = true;
+
+      // 2. Text contrast (WCAG AA).
+      if (!isDisabled(el)) {
+        const fg = over(rgba(cs.color), bg);
+        const fontSize = parseFloat(cs.fontSize) || 14;
+        const fontWeight = Number(cs.fontWeight) || 400;
+        const isLarge = fontSize >= 24 || (fontSize >= 18.66 && fontWeight >= 700);
+        const minRatio = isLarge ? 3.0 : 4.5;
+        const cr = contrast(fg, bg);
+        if (cr < minRatio) {
+          push({
+            rule: 'check:text-contrast',
+            severity: cr < 3.0 ? 'blocking' : 'rough',
+            selector: sel,
+            message: `文字对比度不足：${round(cr)}:1（需要至少 ${minRatio}:1，前景 ${hex(fg)}，底色 ${hex(bg)}）`,
+            fix: '改用主题里的 --tp-text 或 --tp-text-muted 语义角色，或加深/提亮文字颜色',
+            box: boxOf(rect)
+          });
+        }
+      }
+
+      // 3. CJK negative letter-spacing.
+      const ls = parseFloat(cs.letterSpacing);
+      if (cjkHere && Number.isFinite(ls) && ls < -0.05) {
+        push({
+          rule: 'check:cjk-negative-tracking',
+          severity: 'rough',
+          selector: sel,
+          message: `含汉字文本使用了负字距（${round(ls, 2)}px），容易挤在一起`,
+          fix: '中文保持 letter-spacing: normal，只对纯英文标题收紧字距',
+          box: boxOf(rect)
+        });
+      }
+
+      // 4. Text overflow & clipping.
+      const ox = cs.overflowX;
+      const oy = cs.overflowY;
+      const isScrollable = ox === 'auto' || ox === 'scroll';
+      if (!isScrollable && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2) {
+        if (cs.textOverflow === 'ellipsis' && ox === 'hidden') {
+          const hasFullTextHint = Boolean(el.getAttribute('title') || el.getAttribute('aria-label') ||
+            el.closest('[title], [aria-label]'));
+          if (!hasFullTextHint) {
+            push({
+              rule: 'check:text-clipping',
+              severity: 'detail',
+              selector: sel,
+              message: `文字被省略截断（内容宽 ${el.scrollWidth}px > 容器 ${el.clientWidth}px）且缺少查看全文的提示`,
+              fix: '关键名称改为换行，或在保留省略时补充 title / 展开查看全文入口',
+              box: boxOf(rect)
+            });
+          }
+        } else {
+          push({
+            rule: 'check:text-overflow',
+            severity: 'blocking',
+            selector: sel,
+            message: `文字溢出容器（内容宽 ${el.scrollWidth}px > 容器 ${el.clientWidth}px）`,
+            fix: '给容器加 min-width: 0、overflow-wrap: anywhere 或放宽列宽',
+            box: boxOf(rect)
+          });
+        }
+      } else if (oy === 'hidden' && cs.webkitLineClamp && cs.webkitLineClamp !== 'none' &&
+        el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 2) {
+        const hasHint = Boolean(el.getAttribute('title') || el.getAttribute('aria-label'));
+        if (!hasHint) {
+          push({
+            rule: 'check:text-clipping',
+            severity: 'detail',
+            selector: sel,
+            message: `多行文字被截断（内容高 ${el.scrollHeight}px > 容器 ${el.clientHeight}px）且无全文入口`,
+            fix: '允许完整展示，或提供展开/提示查看全文',
+            box: boxOf(rect)
+          });
+        }
+      }
+    }
+
+    // 5. Native unstyled form controls.
+    if (!isHiddenProxy && (tag === 'SELECT' || (tag === 'INPUT' && NATIVE_INPUTS.has((el.getAttribute('type') || '').toLowerCase())))) {
+      const app = cs.appearance || cs.webkitAppearance || 'auto';
+      if (app !== 'none') {
+        const type = tag === 'SELECT' ? 'select' : (el.getAttribute('type') || 'input');
+        push({
+          rule: 'check:native-control',
+          severity: 'rough',
+          selector: sel,
+          message: `表单控件 ${type} 仍使用随系统变化的浏览器默认外观（appearance: ${app}）`,
+          fix: '设置 appearance: none 并统一使用项目控件样式，保留原生语义与键盘行为',
+          box: boxOf(rect)
+        });
+      }
+    }
+
+    // 6. Control contrast (strict 3:1 for outline-dependent checkables/switches; relaxed for restrained inputs).
+    if (isInteractive && !isDisabled(el)) {
+      const inputType = tag === 'INPUT' ? (el.getAttribute('type') || 'text').toLowerCase() : '';
+      const isCheckable = inputType === 'checkbox' || inputType === 'radio' ||
+        role === 'checkbox' || role === 'radio' || role === 'switch';
+      const ownSurface = surfaceContrast(el, parentBg);
+      let bestCr = ownSurface.cr;
+      let hasShadow = ownSurface.hasShadow;
+
+      if (isCheckable && bestCr < 3.0) {
+        push({
+          rule: 'check:control-contrast',
+          severity: 'rough',
+          selector: sel,
+          message: `复选框/开关轮廓与背景对比度仅 ${round(bestCr)}:1（需达到 3:1）`,
+          fix: '加深边框或未选中底色，确保与相邻表面对比度达到 3:1',
+          box: boxOf(rect)
+        });
+      } else if ((tag === 'INPUT' && !isCheckable) || tag === 'TEXTAREA' || tag === 'SELECT') {
+        const parent = el.parentElement;
+        if (!hasShadow && bestCr < 1.3 && parent && parent !== document.body && parent !== document.documentElement) {
+          const pRect = parent.getBoundingClientRect();
+          const isTightWrapper = pRect.height <= Math.max(rect.height * 3, rect.height + 120) &&
+            !parent.querySelector('h1, h2, h3, h4, main, nav, article, section');
+          if (isTightWrapper) {
+            const pSurface = surfaceContrast(parent, background(parent.parentElement));
+            bestCr = Math.max(bestCr, pSurface.cr);
+            hasShadow = hasShadow || pSurface.hasShadow;
+          }
+        }
+        const isFilledHeadingEdit = (tag === 'TEXTAREA' || tag === 'INPUT') && Boolean((el.value || '').trim());
+        if (!hasShadow && !isFilledHeadingEdit && bestCr < 1.3) {
+          push({
+            rule: 'check:control-contrast',
+            severity: 'rough',
+            selector: sel,
+            message: `输入框边界几乎看不清（对比度仅 ${round(bestCr)}:1）`,
+            fix: '给输入框（或其外层输入盒）加上 --tp-border 边框或 --tp-fill 微弱底色',
+            box: boxOf(rect)
+          });
+        }
+      }
+    }
+
+    // 7. Target size (>= 24x24px) & accessible name for icon-only buttons.
+    if (isInteractive) {
+      const inputType = tag === 'INPUT' ? (el.getAttribute('type') || 'text').toLowerCase() : '';
+      const isCheckable = inputType === 'checkbox' || inputType === 'radio';
+      const labelWrap = isCheckable ? el.closest('label') : null;
+      const hitRect = labelWrap ? labelWrap.getBoundingClientRect() : rect;
+      const isInlineProseLink = tag === 'A' && cs.display === 'inline' && Boolean(el.closest('p, li'));
+      if (!isInlineProseLink && (hitRect.width < 23.5 || hitRect.height < 23.5)) {
+        push({
+          rule: 'check:target-size',
+          severity: 'rough',
+          selector: sel,
+          message: `可点击区域过小：${Math.round(hitRect.width)}×${Math.round(hitRect.height)}px（至少 24×24px）`,
+          fix: '加大控件尺寸或通过内边距扩大热区至至少 24×24px',
+          box: boxOf(hitRect)
+        });
+      }
+
+      if ((tag === 'BUTTON' || (tag === 'A' && el.hasAttribute('href')) || role === 'button') &&
+        !accessibleName(el)) {
+        push({
+          rule: 'check:icon-name',
+          severity: 'blocking',
+          selector: sel,
+          message: '纯图标按钮或链接缺少可访问名称（aria-label / title 为空）',
+          fix: '补充描述动作的 aria-label（如“清空搜索”“切换深浅色”）',
+          box: boxOf(rect)
+        });
+      }
+    }
+
+    // Track elements for overlap check.
+    if (overlapItems.length < OVERLAP_LIMIT) {
+      const floatHost = inFloatingLayer(el);
+      if (isInteractive) {
+        overlapItems.push({ el, sel, kind: 'control', rect, floatHost });
+      } else if (textRects.length) {
+        for (const tr of textRects) {
+          overlapItems.push({ el, sel, kind: 'text', rect: tr, floatHost });
+        }
+      }
+    }
+  }
+
+  // 8. Element overlap check (text-vs-control, control-vs-control, excluding intentional search padding).
+  const seenOverlap = new Set();
+  for (let i = 0; i < overlapItems.length; i++) {
+    const a = overlapItems[i];
+    for (let j = i + 1; j < overlapItems.length; j++) {
+      const b = overlapItems[j];
+      if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      if (a.floatHost !== b.floatHost) continue; // Active dialog/menu intentionally overlays background.
+      const xOverlap = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
+      const yOverlap = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
+      if (xOverlap < 4 || yOverlap < 4) continue;
+      const area = xOverlap * yOverlap;
+      const minArea = Math.min(a.rect.width * a.rect.height, b.rect.width * b.rect.height);
+      if (minArea <= 0 || area / minArea < 0.15) continue;
+      // Ignore clear/icon button sitting strictly inside a sibling input's reserved horizontal padding.
+      const inputSide = a.el.tagName === 'INPUT' ? a : (b.el.tagName === 'INPUT' ? b : null);
+      const btnSide = a.el.tagName === 'BUTTON' ? a : (b.el.tagName === 'BUTTON' ? b : null);
+      if (inputSide && btnSide && inputSide.el.parentElement === btnSide.el.parentElement) {
+        const ics = style(inputSide.el);
+        const padRight = parseFloat(ics.paddingRight) || 0;
+        const padLeft = parseFloat(ics.paddingLeft) || 0;
+        if (btnSide.rect.left >= inputSide.rect.right - padRight - 2 ||
+          btnSide.rect.right <= inputSide.rect.left + padLeft + 2) {
+          continue;
+        }
+      }
+      const key = `${a.sel}|${b.sel}`;
+      if (seenOverlap.has(key)) continue;
+      seenOverlap.add(key);
+      push({
+        rule: 'check:overlap',
+        severity: 'blocking',
+        selector: `${a.sel} 与 ${b.sel}`,
+        message: `元素发生重叠（重叠区域约 ${Math.round(xOverlap)}×${Math.round(yOverlap)}px）`,
+        fix: '检查定位、负边距或行尾操作预留空间，避免遮挡文字与控件',
+        box: boxOf(a.rect)
+      });
+    }
+  }
+
+  // 9. CJK font-family fallback check.
+  if (hasCjk && document.body) {
+    const family = style(document.body).fontFamily || '';
+    const hasFallback = /PingFang|Microsoft YaHei|Hiragino|Noto Sans CJK|Source Han|Heiti|SimHei|system-ui|-apple-system/i.test(family);
+    if (!hasFallback) {
+      push({
+        rule: 'check:font-family',
+        severity: 'detail',
+        selector: 'body',
+        message: `页面含中文，但正文字体栈缺少常见中文字体回退（当前：${family}）`,
+        fix: '在字体栈中显式列出系统字体、PingFang SC 与 Microsoft YaHei',
+        box: { x: 0, y: 0, width: 200, height: 32 }
+      });
+    }
+  }
+
+  // 10. Focus outline suppression check in accessible stylesheets.
+  try {
+    for (const sheet of document.styleSheets) {
+      let rules;
+      try { rules = sheet.cssRules; } catch { continue; }
+      for (const rule of rules) {
+        if (rule.type !== 1 || !/:focus(?:-visible)?\b/.test(rule.selectorText || '')) continue;
+        const st = rule.style;
+        const noOutline = st.outline === 'none' || st.outline === '0' || st.outline === '0px' || st.outlineStyle === 'none';
+        const hasReplacement = Boolean(st.boxShadow && st.boxShadow !== 'none') || Boolean(st.borderColor);
+        if (noOutline && !hasReplacement) {
+          push({
+            rule: 'check:visible-focus',
+            severity: 'blocking',
+            selector: rule.selectorText,
+            message: `焦点规则 ${rule.selectorText} 移除了 outline 且未提供替代焦点环`,
+            fix: '保留可见焦点环，建议使用 outline: 2px solid var(--tp-focus-ring)',
+            box: null
+          });
+        }
+      }
+    }
+  } catch {}
+
+  // Optional numbered red overlay for visual evidence screenshots (cleanly removable).
+  window.__tasteprintHighlight = {
+    clear() {
+      document.querySelectorAll('[data-tasteprint-audit-overlay]').forEach(n => n.remove());
+    },
+    show(list) {
+      this.clear();
+      const wrap = document.createElement('div');
+      wrap.setAttribute('data-tasteprint-audit-overlay', '');
+      wrap.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483646;';
+      (list || []).forEach((item, idx) => {
+        if (!item.box) return;
+        const box = document.createElement('div');
+        box.style.cssText = `position:fixed;left:${item.box.x}px;top:${item.box.y}px;width:${Math.max(item.box.width, 16)}px;height:${Math.max(item.box.height, 16)}px;border:2px solid #D92D20;border-radius:3px;box-sizing:border-box;`;
+        const tag = document.createElement('span');
+        tag.textContent = String(idx + 1);
+        tag.style.cssText = 'position:absolute;left:-2px;top:-18px;background:#D92D20;color:#FFF;font:600 11px/16px system-ui,sans-serif;padding:0 5px;border-radius:3px;';
+        box.appendChild(tag);
+        wrap.appendChild(box);
+      });
+      document.body.appendChild(wrap);
+    }
+  };
+
+  return {
+    kind: 'tasteprint-audit',
+    version: 1,
+    url: location.origin + location.pathname,
+    viewport: { width: innerWidth, height: innerHeight },
+    theme: document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
+    counts: { visited, truncated: visited >= LIMIT, rawIssues: issues.length },
+    issues
+  };
+})()

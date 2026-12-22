@@ -1,0 +1,112 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { scanSourceHardcoded, summarizeAudit } from '../scripts/lib/audit.js';
+
+const cli = fileURLToPath(new URL('../scripts/audit.mjs', import.meta.url));
+
+test('源码硬编码扫描检出新增文件里的硬编码色值与像素，忽略主题文件、变量定义与 0/1px', () => {
+  const issues = scanSourceHardcoded([
+    {
+      path: 'theme.css',
+      content: ':root { --tp-canvas: #FFFFFF; --tp-space-4: 16px; }'
+    },
+    {
+      path: 'page.css',
+      content: [
+        '/* #123456 24px 注释不报 */',
+        ':root { --local-gap: 12px; }',
+        '@media (max-width: 960px) { .box { border: 1px solid var(--tp-border); margin: 0px; } }',
+        '.bad { color: #FF0000; padding: 18px; }'
+      ].join('\n')
+    },
+    {
+      path: 'view.html',
+      content: '<div style="background: rgb(10, 20, 30); width: 240px;">正文里的 #FF0000 不算样式</div>'
+    }
+  ]);
+
+  const rules = issues.map(i => `${i.rule}@${i.selector}`);
+  assert.deepEqual(rules, [
+    'check:hardcoded-color@page.css:4',
+    'check:hardcoded-px@page.css:4',
+    'check:hardcoded-color@view.html:1',
+    'check:hardcoded-px@view.html:1'
+  ]);
+
+  // Regression: single-line <style>, single-line @media body, inline style next to prose, and 2px focus outline.
+  const edge = scanSourceHardcoded([
+    { path: 'single-style.html', content: '<style>.x { color: #ABCDEF; padding: 20px; }</style>' },
+    { path: 'inline-prose.html', content: '<div style="color: var(--tp-text);">说明文字里提到 #FF0000 和 24px</div>' },
+    { path: 'media.css', content: '@media (max-width: 960px) { .bad { color: #123456; padding: 18px; } }' },
+    {
+      path: 'focus.css',
+      content: [
+        'button:focus-visible { outline: 2px solid var(--tp-focus-ring); outline-offset: 2px; }',
+        '.inset:focus-visible { outline: 2px solid var(--tp-focus-ring); outline-offset: -2px; }',
+        '.bad-outline:focus-visible { outline: 2px solid #FF0000; padding: 2px; }',
+        '.thick-outline:focus-visible { outline: 4px solid var(--tp-focus-ring); }'
+      ].join('\n')
+    }
+  ]);
+  assert.deepEqual(edge.map(i => `${i.rule}@${i.selector}`), [
+    'check:hardcoded-color@single-style.html:1',
+    'check:hardcoded-px@single-style.html:1',
+    'check:hardcoded-color@media.css:1',
+    'check:hardcoded-px@media.css:1',
+    'check:hardcoded-color@focus.css:3',
+    'check:hardcoded-px@focus.css:3',
+    'check:hardcoded-px@focus.css:4'
+  ]);
+});
+
+test('summarizeAudit 按严重度排序、合并重复项并限制最多 10 条', () => {
+  const raw = {
+    kind: 'tasteprint-audit',
+    version: 1,
+    viewport: { width: 1280, height: 800 },
+    theme: 'light',
+    issues: [
+      ...Array.from({ length: 12 }, (_, i) => ({
+        rule: 'check:text-clipping', severity: 'detail', selector: `.item-${i}`, message: `截断 ${i}`, fix: '补全文'
+      })),
+      { rule: 'check:text-contrast', severity: 'rough', selector: '.muted', message: '对比度 3.2:1', fix: '加深' },
+      { rule: 'check:text-contrast', severity: 'rough', selector: '.muted', message: '对比度 3.2:1', fix: '加深' },
+      { rule: 'check:horizontal-scroll', severity: 'blocking', selector: 'html', message: '横向滚动', fix: '修宽' }
+    ]
+  };
+  const summary = summarizeAudit(raw, { maxIssues: 10 });
+  assert.equal(summary.passed, false);
+  assert.equal(summary.issues.length, 10);
+  assert.equal(summary.truncated, true);
+  assert.equal(summary.issues[0].rule, 'check:horizontal-scroll');
+  assert.equal(summary.issues[1].rule, 'check:text-contrast');
+  assert.equal(summary.issues[1].occurrences, 2);
+  assert.match(summary.textSummary, /\[阻断\]/);
+});
+
+test('audit.mjs CLI 输出检查脚本并汇总源码与页面检查结果', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'tp-audit-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  const printed = spawnSync(process.execPath, [cli, '--print-auditor'], { encoding: 'utf8' });
+  assert.equal(printed.status, 0, printed.stderr);
+  assert.match(printed.stdout, /tasteprint-audit/);
+
+  writeFileSync(join(dir, 'raw.json'), JSON.stringify({
+    kind: 'tasteprint-audit', version: 1, viewport: { width: 960, height: 720 }, theme: 'dark', issues: []
+  }));
+  writeFileSync(join(dir, 'app.css'), '.card { color: #333333; }\n');
+
+  const res = spawnSync(process.execPath, [
+    cli, '--input', 'raw.json', '--scan-file', 'app.css', '--output', 'summary.json'
+  ], { cwd: dir, encoding: 'utf8' });
+  assert.equal(res.status, 0, res.stderr);
+  const out = JSON.parse(readFileSync(join(dir, 'summary.json'), 'utf8'));
+  assert.equal(out.passed, false);
+  assert.equal(out.issues[0].rule, 'check:hardcoded-color');
+});
