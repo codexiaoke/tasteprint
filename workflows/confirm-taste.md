@@ -2,13 +2,13 @@
 
 试用页面跑完[通用检查与评审](check-and-review.md)后，进入本阶段：用最省力的方式让用户确认方向，并沉淀可靠、可查、可反悔的个人偏好。
 
-## 1. 展示推荐版本与关键假设
+## 1. 展示推荐版本与关键假设（简洁说人话）
 
-交给用户三样东西：
+交给用户三样直观的东西（不堆脚本名、内部路径与工程术语）：
 
-1. **可点试用页入口**（`.tasteprint/preview/index.html`）以及几句话自查汇报；
-2. **3～5 条普通话关键假设**（直接说影响最大的设计取舍，如“首屏直接进当前对话，不放一排统计卡”）；
-3. **仅列出真正拿不准的地方**（每次最多 3 个；用户本次明确说过、已确认的全局偏好、或网页准确量出的项都不重复问）。
+1. **可点试用页入口**（`.tasteprint/preview/index.html`）与预览截图；
+2. **3 句大白话关键取舍**（直接说影响最大的设计思路，如“首屏直接进任务列表，没塞一排用不上的统计卡”）；
+3. **仅列出真正拿不准的地方**（每次最多 2～3 个；用户本次明确说过、已确认的全局偏好、或网页准确量出的项都不重复问）。
 
 ## 2. 分歧怎么给用户挑
 
@@ -29,6 +29,37 @@
 ```sh
 node <Tasteprint 目录>/scripts/taste.mjs record --input decision.json
 ```
+
+`decision.json` 字段示例（明确选择 vs “你决定吧”自动拦截）：
+
+```json
+{
+  "kind": "knob",
+  "key": "radius",
+  "value": 0.75,
+  "scope": "candidate",
+  "project": "my-app",
+  "page": "主界面",
+  "sourceKind": "preview-bar",
+  "quote": "圆角调稍微方一点（0.75×）"
+}
+```
+
+```json
+{
+  "kind": "knob",
+  "key": "motion",
+  "value": "restrained",
+  "project": "my-app",
+  "sourceKind": "deferred",
+  "userDeferred": true,
+  "quote": "动效这块你决定吧"
+}
+```
+
+- `kind` 可选 `"knob"`（6 个旋钮：`density` / `radius` / `neutral` / `accent` / `contrast` / `motion`）或 `"rule"`（自定义风格规则）；
+- `scope` 可选 `"candidate"`（候选，默认）、`"global"`（长期全局）或 `"project"`（仅当前项目）；
+- 向用户反馈记住了什么时，直接说人话（如“已记下你偏爱紧凑和小圆角，‘动效你决定’这条没写进长期偏好，随时可以让我改或删”），不向用户报 `D001`、`candidate`、`decisions.jsonl` 等内部字段。
 
 ## 4. 查看、修改与撤回偏好
 
