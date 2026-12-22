@@ -5,13 +5,32 @@ const SEVERITY_ORDER = { blocking: 0, rough: 1, detail: 2 };
 const SEVERITY_LABEL = { blocking: '阻断', rough: '明显', detail: '细节' };
 
 const THEME_FILE = /(?:^|[\\/])(?:theme|tokens)\.(?:css|scss|less|js|mjs|ts|json)$/i;
+const SCRIPT_FILE = /\.(?:[cm]?js|jsx|tsx|ts)$/i;
 const COLOR_LITERAL = /#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b|\b(?:rgba?|hsla?|oklch)\s*\([^)]+\)/gi;
 const PX_LITERAL = /\b(\d+(?:\.\d+)?)px\b/gi;
+const JS_STYLE_PROP = /\b(?:color|background(?:Color)?|border(?:Top|Right|Bottom|Left)?(?:Color|Width|Radius)?|padding(?:Top|Right|Bottom|Left)?|margin(?:Top|Right|Bottom|Left)?|gap|rowGap|columnGap|fontSize|lineHeight|width|height|minWidth|maxWidth|minHeight|maxHeight|top|right|bottom|left|outline(?:Width|Offset|Color)?|boxShadow)\s*[:=]\s*(?:'([^']*)'|"([^"]*)"|`([^`]*)`)/gi;
 
-function stripComments(source, isHtml) {
+function stripComments(source, isHtml, isScript) {
   let out = source.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' '));
   if (isHtml) out = out.replace(/<!--[\s\S]*?-->/g, m => m.replace(/[^\n]/g, ' '));
+  if (isScript) out = out.replace(/(^|[^:\\])\/\/[^\n]*/g, '$1');
   return out;
+}
+
+function extractScriptStyleChunks(line) {
+  const parts = [];
+  for (const m of line.matchAll(/\bstyle\s*=\s*\{\{([^}]*)\}\}/g)) parts.push(m[1]);
+  for (const m of line.matchAll(/\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) parts.push(m[1] ?? m[2] ?? '');
+  for (const m of line.matchAll(/\.style\.cssText\s*[+]?=\s*(?:'([^']*)'|"([^"]*)"|`([^`]*)`)/g)) {
+    parts.push(m[1] ?? m[2] ?? m[3] ?? '');
+  }
+  for (const m of line.matchAll(/\.style\.([a-zA-Z]+)\s*=\s*(?:'([^']*)'|"([^"]*)"|`([^`]*)`)/g)) {
+    parts.push(`${m[1]}: ${m[2] ?? m[3] ?? m[4] ?? ''}`);
+  }
+  for (const m of line.matchAll(JS_STYLE_PROP)) {
+    parts.push(m[0]);
+  }
+  return parts.join('; ');
 }
 
 /**
@@ -25,15 +44,18 @@ export function scanSourceHardcoded(files) {
     if (!file || typeof file.path !== 'string' || typeof file.content !== 'string') continue;
     if (THEME_FILE.test(file.path)) continue;
     const isHtml = /\.html?$/i.test(file.path);
-    const cleaned = stripComments(file.content, isHtml);
+    const isScript = SCRIPT_FILE.test(file.path);
+    const cleaned = stripComments(file.content, isHtml, isScript);
     const lines = cleaned.split('\n');
 
-    let inStyle = !isHtml;
+    let inStyle = !isHtml && !isScript;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       let cssChunk = '';
 
-      if (!isHtml) {
+      if (isScript) {
+        cssChunk = extractScriptStyleChunks(line);
+      } else if (!isHtml) {
         cssChunk = line;
       } else {
         const openMatch = /<style\b[^>]*>/i.exec(line);

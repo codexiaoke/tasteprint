@@ -182,9 +182,11 @@
   const NATIVE_INPUTS = new Set(['checkbox', 'radio', 'date', 'time', 'datetime-local', 'month', 'week', 'range', 'file']);
   const INTERACTIVE_ROLES = new Set(['button', 'link', 'tab', 'menuitem', 'option', 'switch', 'checkbox', 'radio', 'combobox']);
 
+  const CJK_FALLBACK_RE = /PingFang|Microsoft YaHei|Hiragino|Noto Sans CJK|Source Han|Heiti|SimHei|system-ui|-apple-system/i;
   const all = document.body ? [document.body, ...document.body.querySelectorAll('*')] : [];
   let visited = 0;
   let hasCjk = false;
+  let cjkMissingFallback = null;
   const overlapItems = [];
 
   for (const el of all) {
@@ -236,10 +238,19 @@
 
     if (directText) {
       const cjkHere = /[\u3400-\u9FFF]/.test(directText);
-      if (cjkHere) hasCjk = true;
+      if (cjkHere) {
+        hasCjk = true;
+        if (!cjkMissingFallback) {
+          const fam = cs.fontFamily || '';
+          if (!CJK_FALLBACK_RE.test(fam)) {
+            cjkMissingFallback = { sel, family: fam, box: boxOf(rect) };
+          }
+        }
+      }
 
-      // 2. Text contrast (WCAG AA).
-      if (!isDisabled(el)) {
+      // 2. Text contrast (WCAG AA), ignoring explicitly aria-hidden single punctuation dividers (e.g. "/").
+      const isDecorativeSep = el.getAttribute('aria-hidden') === 'true' && /^[/|·•›>—–-]+$/.test(directText);
+      if (!isDisabled(el) && !isDecorativeSep) {
         const fg = over(rgba(cs.color), bg);
         const fontSize = parseFloat(cs.fontSize) || 14;
         const fontWeight = Number(cs.fontWeight) || 400;
@@ -406,11 +417,12 @@
       }
     }
 
-    // Track elements for overlap check.
+    // Track elements for overlap check (clip controls to overflow scroll containers too).
     if (overlapItems.length < OVERLAP_LIMIT) {
       const floatHost = inFloatingLayer(el);
       if (isInteractive) {
-        overlapItems.push({ el, sel, kind: 'control', rect, floatHost });
+        const clipped = clipToOverflowAncestors(rect, el);
+        if (clipped) overlapItems.push({ el, sel, kind: 'control', rect: clipped, floatHost });
       } else if (textRects.length) {
         for (const tr of textRects) {
           overlapItems.push({ el, sel, kind: 'text', rect: tr, floatHost });
@@ -459,20 +471,16 @@
     }
   }
 
-  // 9. CJK font-family fallback check.
-  if (hasCjk && document.body) {
-    const family = style(document.body).fontFamily || '';
-    const hasFallback = /PingFang|Microsoft YaHei|Hiragino|Noto Sans CJK|Source Han|Heiti|SimHei|system-ui|-apple-system/i.test(family);
-    if (!hasFallback) {
-      push({
-        rule: 'check:font-family',
-        severity: 'detail',
-        selector: 'body',
-        message: `页面含中文，但正文字体栈缺少常见中文字体回退（当前：${family}）`,
-        fix: '在字体栈中显式列出系统字体、PingFang SC 与 Microsoft YaHei',
-        box: { x: 0, y: 0, width: 200, height: 32 }
-      });
-    }
+  // 9. CJK font-family fallback check on actual rendered Chinese text elements.
+  if (hasCjk && cjkMissingFallback) {
+    push({
+      rule: 'check:font-family',
+      severity: 'detail',
+      selector: cjkMissingFallback.sel,
+      message: `页面含中文，但中文文本字体栈缺少常见中文字体回退（当前：${cjkMissingFallback.family}）`,
+      fix: '在字体栈中显式列出系统字体、PingFang SC 与 Microsoft YaHei',
+      box: cjkMissingFallback.box
+    });
   }
 
   // 10. Focus outline suppression check in accessible stylesheets.

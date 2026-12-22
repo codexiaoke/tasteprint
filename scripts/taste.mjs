@@ -14,8 +14,8 @@ const usage = `用法：
       撤回指定编号的偏好记录并重新生成 taste.md。
   node scripts/taste.mjs list [--home ~/.tasteprint]
       查看当前生效的全局偏好、候选偏好与项目覆盖。
-  node scripts/taste.mjs resolve [--explicit f] [--project-dir f] [--reference f] [--project 名称] [--home dir] [--knobs out.json] [--output out.json]
-      按 6 级冲突优先级合并最终旋钮并标明来源。`;
+  node scripts/taste.mjs resolve [--explicit f] [--direction 项目方向.json] [--reference f] [--project 名称] [--home dir] [--knobs out.json] [--output out.json]
+      按 6 级冲突优先级合并最终旋钮并标明来源（--project-dir 为 --direction 的兼容别名）。`;
 
 function readJson(file) {
   let source;
@@ -92,6 +92,7 @@ function main() {
         id: { type: 'string' },
         reason: { type: 'string', default: '用户撤回' },
         explicit: { type: 'string' },
+        direction: { type: 'string' },
         'project-dir': { type: 'string' },
         reference: { type: 'string' },
         project: { type: 'string' },
@@ -143,10 +144,11 @@ function main() {
 
   if (cmd === 'resolve') {
     const summary = summarizeTaste(decisions);
+    const directionFile = values.direction || values['project-dir'];
     const resolved = resolveKnobs({
       baseline,
       explicit: values.explicit ? readJson(values.explicit) : {},
-      projectDirection: values['project-dir'] ? readJson(values['project-dir']) : {},
+      projectDirection: directionFile ? readJson(directionFile) : {},
       reference: values.reference ? readJson(values.reference) : {},
       tasteSummary: summary,
       project: values.project || null

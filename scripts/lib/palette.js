@@ -53,12 +53,23 @@ export function generatePalette(baseline, knobs, mode) {
   const scales = {};
   const semantic = {};
   for (const [name, seed] of Object.entries(seeds)) {
-    const original = name === 'accent' ? knobs.accent : toHex({ ...seed, l: lightness[8] });
+    let original = name === 'accent' ? knobs.accent : toHex({ ...seed, l: lightness[8] });
+    let invertedReason = null;
+    if (name === 'accent' && seed.c < 0.02) {
+      if (mode === 'dark' && seed.l < 0.25) {
+        original = toHex({ l: Math.max(0.88, Math.min(0.96, 1 - seed.l * 0.4)), c: seed.c, h: seed.h });
+        invertedReason = '深色模式下将极深无彩色强调色反转为浅色，保证与深底可区分';
+      } else if (mode === 'light' && seed.l > 0.85) {
+        original = toHex({ l: Math.max(0.16, Math.min(0.24, (1 - seed.l) * 0.4 + 0.16)), c: seed.c, h: seed.h });
+        invertedReason = '浅色模式下将极浅无彩色强调色反转为深色，保证与浅底可区分';
+      }
+    }
     const { solid, hover, onSolid } = solidColors(original, hoverDelta);
-    if (solid !== original) {
+    const baseHex = name === 'accent' ? knobs.accent : original;
+    if (solid !== baseHex) {
       adjustments.push({
-        mode, palette: name, step: 9, from: original, to: solid,
-        reason: '调整实色明度，使实色上的文字对比度达到 4.5:1'
+        mode, palette: name, step: 9, from: baseHex, to: solid,
+        reason: invertedReason || '调整实色明度，使实色上的文字对比度达到 4.5:1'
       });
     }
     scales[name] = lightness.map((l, i) => {

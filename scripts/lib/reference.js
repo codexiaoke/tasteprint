@@ -78,13 +78,14 @@ export function summarizeSnapshot(snapshot) {
   const separator = mode(snapshot.separators, s => s.color);
 
   const solid = single.filter(c => c.backgroundAlpha >= 0.9 && contrastRatio(c.background, canvas) >= 1.5);
-  const accents = [
+  const interactiveAccents = [
     ...solid.filter(c => chroma(c.background) >= 0.06).map(c => ({ hex: c.background, weight: c.count * 5 })),
     ...snapshot.text.filter(t => t.link && !t.code && chroma(t.color) >= 0.06)
-      .map(t => ({ hex: t.color, weight: t.chars / 10 })),
-    ...snapshot.surfaces.filter(s => s.background && chroma(s.background) >= 0.06)
-      .map(s => ({ hex: s.background, weight: s.count * 2 }))
+      .map(t => ({ hex: t.color, weight: t.chars / 10 }))
   ];
+  const surfaceAccents = snapshot.surfaces
+    .filter(s => s.background && !s.large && chroma(s.background) >= 0.06)
+    .map(s => ({ hex: s.background, weight: s.count * 2 }));
   const darkSolid = mode(solid.filter(c => isGrey(c.background) && contrastRatio(c.background, canvas) >= 7),
     c => c.background);
 
@@ -97,7 +98,9 @@ export function summarizeSnapshot(snapshot) {
       ...snapshot.separators.map(s => ({ hex: s.color, weight: s.count }))].filter(g => isGrey(g.hex))
   ];
 
-  const accent = mode(accents, a => a.hex, a => a.weight);
+  // Interactive controls/links take priority over static colored surfaces so marketing promo blocks don't hijack accent.
+  const accent = mode(interactiveAccents, a => a.hex, a => a.weight)
+    ?? (darkSolid ? null : mode(surfaceAccents, a => a.hex, a => a.weight));
   const statics = snapshot.surfaces;
   const sum = list => list.reduce((total, s) => total + s.count, 0);
 
@@ -233,8 +236,9 @@ export function inferKnobs(baseline, input) {
 
   if (f.accent) {
     if (f.accentIsNeutral) {
-      decide('accent', f.accent, `主按钮用 ${f.accent} 深色实色，没有彩色强调`, 'medium');
-      observations.push('主操作用黑色或深灰实色，不用彩色强调色');
+      const tone = oklch(f.accent).l < 0.5 ? '深色' : '浅色';
+      decide('accent', f.accent, `主按钮用 ${f.accent} ${tone}实色，没有彩色强调`, 'medium');
+      observations.push(`主操作用无彩色${tone}实色，不用彩色强调色`);
     } else {
       decide('accent', f.accent, `主按钮、链接或选中项使用 ${f.accent}`);
     }

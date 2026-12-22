@@ -62,6 +62,24 @@ test('源码硬编码扫描检出新增文件里的硬编码色值与像素，�
     'check:hardcoded-px@focus.css:3',
     'check:hardcoded-px@focus.css:4'
   ]);
+
+  // Regression: JS/TS mock copy strings and // comments should not trigger hardcoded-px, while inline styles must.
+  const scriptIssues = scanSourceHardcoded([
+    {
+      path: 'app.js',
+      content: [
+        '// 注释里提到 #123456 和 960px 不报',
+        'const copy = "保持 28px 紧凑控件，窄窗宽 960px，强调色 #5E6AD2";',
+        'el.style.padding = "18px";',
+        'const v = <div style={{ color: "#FF0000", gap: "12px" }} />;'
+      ].join('\n')
+    }
+  ]);
+  assert.deepEqual(scriptIssues.map(i => `${i.rule}@${i.selector}`), [
+    'check:hardcoded-px@app.js:3',
+    'check:hardcoded-color@app.js:4',
+    'check:hardcoded-px@app.js:4'
+  ]);
 });
 
 test('summarizeAudit 按严重度排序、合并重复项并限制最多 10 条', () => {

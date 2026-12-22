@@ -129,6 +129,46 @@ test('summarizeSnapshot 过滤代码块配色，并识别无彩色强调时的�
   assert.equal(res.knobs.accent.value, '#171714');
   assert.ok(res.observations.some(o => o.includes('不用彩色强调色')));
   assert.equal(res.quantification.modules.regions[0].width, 240);
+
+  // Dark-mode light neutral primary button reports 浅色实色, and neon promo surface does not hijack accent.
+  const darkSnap = {
+    kind: 'tasteprint-snapshot',
+    version: 1,
+    canvas: '#0F0F0E',
+    fonts: [{ family: 'system-ui, sans-serif', chars: 120, count: 5 }],
+    text: [
+      { size: 14, weight: 400, lineHeight: 22, color: '#FAFAF9', background: '#0F0F0E', heading: false, cjk: true, tracking: 0, link: false, code: false, chars: 120, count: 6 }
+    ],
+    controls: [
+      { kind: 'button', height: 28, radius: 6, background: '#E5E5E4', backgroundAlpha: 1, borderWidth: 0, borderColor: null, color: '#111111', hasText: true, shadow: false, count: 2 }
+    ],
+    surfaces: [
+      { tag: 'div', role: null, radius: 8, background: '#FACC15', borderColor: null, shadow: false, large: false, count: 6 }
+    ],
+    separators: [{ color: '#27272A', width: 1, count: 4 }],
+    transitions: [{ ms: 150, count: 3 }],
+    spacing: [{ px: 8, count: 8 }],
+    regions: []
+  };
+  const darkFeat = summarizeSnapshot(darkSnap);
+  assert.equal(darkFeat.accent, '#E5E5E4');
+  assert.equal(darkFeat.accentIsNeutral, true);
+  const darkRes = inferKnobs(baseline, darkFeat);
+  assert.match(darkRes.knobs.accent.evidence, /浅色实色/);
+  assert.ok(darkRes.observations.some(o => o.includes('无彩色浅色实色')));
+
+  // Linear-style dark page: interactive indigo link/button beats loud neon testimonial card surface.
+  const linearLike = {
+    ...darkSnap,
+    text: [
+      ...darkSnap.text,
+      { size: 14, weight: 500, lineHeight: 20, color: '#5E6AD2', background: '#0F0F0E', heading: false, cjk: false, tracking: 0, link: true, code: false, chars: 40, count: 3 }
+    ],
+    controls: [
+      { kind: 'button', height: 28, radius: 6, background: '#5E6AD2', backgroundAlpha: 1, borderWidth: 0, borderColor: null, color: '#FFFFFF', hasText: true, shadow: false, count: 1 }
+    ]
+  };
+  assert.equal(summarizeSnapshot(linearLike).accent, '#5E6AD2');
 });
 
 test('缺失数值记为待定，非法输入抛出中文错误', () => {

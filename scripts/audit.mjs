@@ -6,7 +6,7 @@ const usage = `用法：
   node scripts/audit.mjs --print-auditor
       输出页面通用检查脚本。交给浏览器或 Electron 调试端口执行，保存返回的 JSON。
   node scripts/audit.mjs [--input raw.json] [--scan-file 文件 ...] [--max 10] [--output summary.json]
-      汇总页面检查结果与本次改动文件的源码硬编码检查，按严重度排序并最多保留 --max 条。`;
+      汇总页面检查结果与本次改动文件的源码硬编码检查，按严重度排序并最多保留 --max 条（传 --output 时静默写文件，否则打印到标准输出）。`;
 
 function readJson(file) {
   let source;

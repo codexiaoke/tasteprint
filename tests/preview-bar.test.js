@@ -48,6 +48,8 @@ test('生成的 preview-bar.js 语法合法、确定性一致且 CLI 正常输�
   assert.match(s1, /data-tasteprint-preview-bar/);
   assert.match(s1, /attachShadow/);
   assert.match(s1, /复制设定/);
+  assert.match(s1, /prefers-reduced-motion: reduce/);
+  assert.match(s1, /移到左下角/);
 
   const dir = mkdtempSync(join(tmpdir(), 'tp-bar-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

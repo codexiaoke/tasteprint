@@ -116,12 +116,14 @@ test('密度联动间距、控件和密集列表，正文不变，尺寸对齐�
     [[0, 0], [150, 200], [200, 280]]);
 });
 
-test('只在实色文字不达标时调整第 9 阶，记录模式、原值、结果与原因', () => {
-  for (const accent of accents) {
+test('按需调整第 9 阶（文字不达标或极深/极浅无彩色反色），记录模式、原值、结果与原因', () => {
+  for (const accent of [...accents, '#171714']) {
     const { meta, semantic } = generate({ accent });
     for (const mode of modes) {
       const solid = semantic[mode]['accent-solid'];
       const changes = meta.adjustments.filter(change => change.mode === mode && change.palette === 'accent');
+      const isDarkAchromaticInDark = (accent === '#000000' || accent === '#171714') && mode === 'dark';
+      const isLightAchromaticInLight = accent === '#FFFFFF' && mode === 'light';
       if (accent === '#797979') {
         assert.notEqual(solid, accent);
         assert.equal(changes.length, 1);
@@ -129,6 +131,14 @@ test('只在实色文字不达标时调整第 9 阶，记录模式、原值、�
         assert.equal(changes[0].from, accent);
         assert.equal(changes[0].to, solid);
         assert.match(changes[0].reason, /明度/);
+      } else if (isDarkAchromaticInDark || isLightAchromaticInLight) {
+        assert.notEqual(solid, accent);
+        assert.ok(ratio(solid, semantic[mode].canvas) >= 7, `${accent} in ${mode} 反转后应与画布清晰区分`);
+        assert.equal(changes.length, 1);
+        assert.equal(changes[0].step, 9);
+        assert.equal(changes[0].from, accent);
+        assert.equal(changes[0].to, solid);
+        assert.match(changes[0].reason, /反转/);
       } else {
         assert.equal(solid, accent);
         assert.deepEqual(changes, []);

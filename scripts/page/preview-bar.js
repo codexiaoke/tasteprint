@@ -25,7 +25,7 @@
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch {}
   }
 
-  let state = { ...DATA.initial, ...(loadSaved() || {}) };
+  let state = { corner: 'br', ...DATA.initial, ...(loadSaved() || {}) };
   if (!DATA.maps.density[state.density]) state.density = DATA.initial.density;
   if (!DATA.maps.radius[String(state.radius)]) state.radius = DATA.initial.radius;
   if (!DATA.maps.motion[state.motion]) state.motion = DATA.initial.motion;
@@ -33,6 +33,10 @@
   if (!LABELS.contrast[state.contrast]) state.contrast = DATA.initial.contrast;
   if (state.mode !== 'light' && state.mode !== 'dark') state.mode = DATA.initial.mode;
   if (!LABELS.dataState[state.dataState]) state.dataState = 'normal';
+  if (state.corner !== 'br' && state.corner !== 'bl') state.corner = 'br';
+
+  const reducedMotionQuery = typeof matchMedia === 'function'
+    ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   function applyVars(vars) {
     const root = document.documentElement.style;
@@ -55,7 +59,10 @@
     document.documentElement.dataset.theme = state.mode;
     applyVars(DATA.maps.density[state.density]);
     applyVars(DATA.maps.radius[String(state.radius)]);
-    applyVars(DATA.maps.motion[state.motion]);
+    const motionVars = reducedMotionQuery && reducedMotionQuery.matches
+      ? (DATA.maps.motion.none || DATA.maps.motion[state.motion])
+      : DATA.maps.motion[state.motion];
+    applyVars(motionVars);
     const key = state.neutral + '|' + state.contrast + '|' + state.mode;
     applyVars(DATA.maps.palette[key] || DATA.maps.palette[DATA.initial.neutral + '|' + DATA.initial.contrast + '|light']);
     applyDataState(state.dataState);
@@ -95,7 +102,7 @@
   }
 
   function reset() {
-    state = { ...DATA.initial };
+    state = { corner: state.corner, ...DATA.initial };
     apply();
   }
 
@@ -142,13 +149,22 @@
     const activeFg = isDark ? '#18181B' : '#FFFFFF';
     const radiiOpts = DATA.radii.map(r => [String(r), r + '×']);
 
+    const posCss = state.corner === 'bl' ? 'left:14px;right:auto;' : 'right:14px;left:auto;';
+    const swapLabel = state.corner === 'bl' ? '移到右下角' : '移到左下角';
+
     shadow.innerHTML = '<style>' +
-      ':host{position:fixed;right:14px;bottom:14px;z-index:2147483647;font:12px/1.4 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:' + fg + ';}' +
+      ':host{position:fixed;' + posCss + 'bottom:14px;z-index:2147483647;font:12px/1.4 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:' + fg + ';}' +
       '*{box-sizing:border-box;font-family:inherit;}' +
-      '.pill{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:1px solid ' + border + ';background:' + bg + ';color:' + fg + ';cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.16);font-weight:500;}' +
+      '.dock{display:inline-flex;align-items:center;height:28px;border-radius:999px;border:1px solid ' + border + ';background:' + bg + ';box-shadow:0 4px 16px rgba(0,0,0,.14);opacity:.92;transition:opacity .15s ease;}' +
+      '.dock:hover,.dock:focus-within{opacity:1;}' +
+      '.pill{display:inline-flex;align-items:center;height:26px;padding:0 10px 0 12px;border:none;border-radius:999px 0 0 999px;background:transparent;color:' + fg + ';cursor:pointer;font-weight:500;font-size:12px;}' +
+      '.swap{display:inline-flex;align-items:center;justify-content:center;width:24px;height:26px;padding:0;border:none;border-left:1px solid ' + border + ';border-radius:0 999px 999px 0;background:transparent;color:' + muted + ';cursor:pointer;font-size:11px;}' +
+      '.swap:hover{color:' + fg + ';}' +
       '.panel{width:304px;background:' + bg + ';border:1px solid ' + border + ';border-radius:10px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.22);}' +
-      '.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-weight:600;font-size:12.5px;}' +
-      '.close{border:none;background:transparent;color:' + muted + ';cursor:pointer;padding:2px 6px;border-radius:4px;}' +
+      '.head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px;font-weight:600;font-size:12.5px;}' +
+      '.head-acts{display:inline-flex;align-items:center;gap:4px;}' +
+      '.close{border:none;background:transparent;color:' + muted + ';cursor:pointer;padding:2px 6px;border-radius:4px;font-size:11.5px;}' +
+      '.close:hover{color:' + fg + ';}' +
       '.row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;}' +
       '.lbl{color:' + muted + ';white-space:nowrap;font-size:11.5px;}' +
       '.grp{display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end;}' +
@@ -162,7 +178,7 @@
       '</style>' +
       (open ? (
         '<div class="panel" role="dialog" aria-label="Tasteprint 样式调参">' +
-          '<div class="head"><span>调样式（仅试用，交付不带走）</span><button type="button" class="close" data-act="toggle">收起</button></div>' +
+          '<div class="head"><span>调样式（交付不带走）</span><span class="head-acts"><button type="button" class="close" data-act="swap" title="' + swapLabel + '">' + (state.corner === 'bl' ? '移到右侧' : '移到左侧') + '</button><button type="button" class="close" data-act="toggle">收起</button></span></div>' +
           rowHtml('主题', 'mode', [['light', '浅色'], ['dark', '深色']]) +
           rowHtml('疏密', 'density', [['compact', '紧凑'], ['standard', '标准'], ['comfortable', '宽松']]) +
           rowHtml('圆角', 'radius', radiiOpts) +
@@ -177,7 +193,7 @@
           (toastText ? '<div class="toast">' + toastText + '</div>' : '') +
           '<textarea hidden readonly aria-label="设定摘要"></textarea>' +
         '</div>'
-      ) : '<button type="button" class="pill" data-act="toggle">调样式</button>');
+      ) : '<div class="dock"><button type="button" class="pill" data-act="toggle">调样式</button><button type="button" class="swap" data-act="swap" aria-label="' + swapLabel + '" title="' + swapLabel + '">⇄</button></div>');
 
     fallbackBox = shadow.querySelector('textarea');
     shadow.querySelectorAll('button[data-k]').forEach(btn => {
@@ -190,6 +206,7 @@
     shadow.querySelectorAll('button[data-act]').forEach(btn => {
       btn.addEventListener('click', () => {
         if (btn.dataset.act === 'toggle') { open = !open; toastText = ''; render(); }
+        else if (btn.dataset.act === 'swap') setState({ corner: state.corner === 'bl' ? 'br' : 'bl' });
         else if (btn.dataset.act === 'copy') copySummary();
         else if (btn.dataset.act === 'reset') reset();
       });
@@ -202,6 +219,9 @@
     host.setAttribute('data-tasteprint-preview-bar', '');
     shadow = host.attachShadow({ mode: 'open' });
     document.body.appendChild(host);
+    if (reducedMotionQuery && reducedMotionQuery.addEventListener) {
+      reducedMotionQuery.addEventListener('change', apply);
+    }
     apply();
   }
 

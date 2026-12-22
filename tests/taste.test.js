@@ -91,6 +91,13 @@ test('taste.mjs CLI 自动备份旧版本迁移，并完整支持 record/list/re
   assert.equal(res.status, 0, res.stderr);
   assert.equal(JSON.parse(readFileSync(join(dir, 'out-knobs.json'), 'utf8')).neutral, 'warm');
 
+  // --direction works clearly for project direction JSON (with --project-dir kept as alias).
+  const dirFile = join(dir, 'proj-direction.json');
+  writeFileSync(dirFile, JSON.stringify({ radius: 0.75 }));
+  const resDir = spawnSync(process.execPath, [cli, 'resolve', '--home', home, '--direction', dirFile], { encoding: 'utf8' });
+  assert.equal(resDir.status, 0, resDir.stderr);
+  assert.equal(JSON.parse(resDir.stdout).knobs.radius, 0.75);
+
   const rev = spawnSync(process.execPath, [cli, 'revoke', '--id', 'D001', '--home', home], { encoding: 'utf8' });
   assert.equal(rev.status, 0, rev.stderr);
   const list = spawnSync(process.execPath, [cli, 'list', '--home', home], { encoding: 'utf8' });
