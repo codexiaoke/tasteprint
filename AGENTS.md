@@ -14,8 +14,15 @@ Tasteprint 是运行在编程 Agent 中的 UI 设计 Skill。架构以 [docs/arc
 
 ## 当前状态
 
-V0.1 第 1 步：基准设计和旋钮（见 docs/architecture.md 第 6、7 节）。已完成生成器、组合规则、来源说明和示范页面，等待用户确认示范页面的视觉效果。
+V0.1 全部 9 步已实现并通过自动化测试与三轮独立子代理黑盒验收（架构见 `docs/architecture.md` 与 `docs/usage-flow.md`）。
 
-- 生成设计参数：`node scripts/tokens.mjs --format json|css|tailwind [--input knobs.json] [--output file] [--prefix tp]`
+- 设计参数与多格式导出：`node scripts/tokens.mjs --format json|css|tailwind|dtcg|antd|design-md [--input knobs.json] [--output file] [--prefix tp] [--name 项目名] [--baseline dir]`
+- 参考采集与旋钮推算：`node scripts/reference.mjs --print-collector|--print-scanner|--input file [--knobs out.json]`
+- 技巧库管理：`node scripts/techniques.mjs add|search|list`
+- 试用页小调参条：`node scripts/preview-bar.mjs [--input knobs.json] [--output preview-bar.js] [--prefix tp] [--mode light|dark]`
+- 通用检查与源码扫描：`node scripts/audit.mjs --print-auditor|--input raw.json [--scan-file file ...] [--max 10]`
+- 偏好与冲突优先级：`node scripts/taste.mjs record|revoke|list|resolve`
+- 项目摸底与三级模板查找：`node scripts/inspect-project.mjs [--project dir] [--home dir]`
+- 集中学习与盲选评测：`node scripts/batch-learn.mjs init|enqueue|next|mark|status`、`node scripts/eval.mjs prepare|score`
 - 彩色语义角色中，`<color>-text` 为第 11 阶，`<color>-text-strong` 为第 12 阶；中性色为 `text-muted`（11）和 `text`（12）。
 - 示范页面在 `baseline/samples/`，`theme.css` 由生成器以默认旋钮生成，不要手改。
