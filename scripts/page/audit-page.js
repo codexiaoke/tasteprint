@@ -137,6 +137,10 @@
         role === 'dialog' || role === 'menu' || role === 'listbox' || role === 'tooltip') {
         return cur;
       }
+      const cs = style(cur);
+      if ((cs.position === 'fixed' || cs.position === 'absolute') && (parseInt(cs.zIndex, 10) || 0) >= 10) {
+        return cur;
+      }
       cur = cur.parentElement;
     }
     return null;
