@@ -607,25 +607,33 @@
   // 10. Focus outline suppression & :active press-state presence check in accessible stylesheets.
   let hasStyleRules = false;
   let hasActiveRule = false;
+  const focusWithinHosts = new Set();
+  const focusCheckQueue = [];
+  function hasVisibleFocusStyle(st) {
+    const hasOutline = Boolean(st.outline && st.outline !== 'none' && st.outline !== '0' && st.outline !== '0px' && st.outlineStyle !== 'none');
+    const hasShadow = Boolean(st.boxShadow && st.boxShadow !== 'none');
+    const hasBorder = Boolean(st.borderColor);
+    return hasOutline || hasShadow || hasBorder;
+  }
   function scanRuleList(rules) {
     for (const rule of rules) {
       if (rule.type === 1) {
         hasStyleRules = true;
         const selText = rule.selectorText || '';
         if (/:active\b/.test(selText)) hasActiveRule = true;
-        if (/:focus(?:-visible)?\b/.test(selText)) {
-          const st = rule.style;
-          const noOutline = st.outline === 'none' || st.outline === '0' || st.outline === '0px' || st.outlineStyle === 'none';
-          const hasReplacement = Boolean(st.boxShadow && st.boxShadow !== 'none') || Boolean(st.borderColor);
-          if (noOutline && !hasReplacement) {
-            push({
-              rule: 'check:visible-focus',
-              severity: 'blocking',
-              selector: selText,
-              message: `焦点规则 ${selText} 移除了 outline 且未提供替代焦点环`,
-              fix: '保留可见焦点环，建议使用 outline: 2px solid var(--tp-focus-ring)',
-              box: null
-            });
+        for (const part of selText.split(',')) {
+          const trimmed = part.trim();
+          const fw = /^(.+?):focus-within\b/.exec(trimmed);
+          if (fw && hasVisibleFocusStyle(rule.style)) {
+            focusWithinHosts.add(fw[1].trim());
+          }
+          if (/:focus(?:-visible)?\b/.test(trimmed)) {
+            const st = rule.style;
+            const noOutline = st.outline === 'none' || st.outline === '0' || st.outline === '0px' || st.outlineStyle === 'none';
+            const hasReplacement = Boolean(st.boxShadow && st.boxShadow !== 'none') || Boolean(st.borderColor);
+            if (noOutline && !hasReplacement) {
+              focusCheckQueue.push({ selText: trimmed });
+            }
           }
         }
       } else if (rule.cssRules && rule.cssRules.length) {
@@ -640,6 +648,22 @@
       scanRuleList(rules);
     }
   } catch {}
+  for (const { selText } of focusCheckQueue) {
+    // Allow inner inputs inside a composite wrapper (e.g. `.search input:focus`) to hide native outline
+    // when the parent wrapper explicitly paints a visible `:focus-within` focus ring.
+    const delegatedToWrapper = [...focusWithinHosts].some(host =>
+      selText.startsWith(host + ' ') || selText.startsWith(host + '>') || selText.startsWith(host + ' >')
+    );
+    if (delegatedToWrapper) continue;
+    push({
+      rule: 'check:visible-focus',
+      severity: 'blocking',
+      selector: selText,
+      message: `焦点规则 ${selText} 移除了 outline 且未提供替代焦点环`,
+      fix: '保留可见焦点环，建议使用 outline: 2px solid var(--tp-focus-ring)',
+      box: null
+    });
+  }
   const enabledButtons = document.body
     ? [...document.body.querySelectorAll('button:not(:disabled), [role="button"]:not([aria-disabled="true"])')]
       .filter(b => !b.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')).length
