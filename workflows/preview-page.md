@@ -111,9 +111,10 @@ node "$SKILL_DIR/scripts/techniques.mjs" search --query "<页面类型或问题>
 
 **禁止直接使用**（包括尚未打开的 `<dialog>` 和折叠面板里的）：
 
-- 原生 `<select>`；
-- `<input type="date|time|datetime-local|month|week|color|file">`；
-- 未设 `appearance: none` 并重画外观的 checkbox、radio、range。
+- 原生 `<select>` 与 `<datalist>`；
+- `<input type="date|time|datetime-local|month|week|color|file|number">`（数字输入改用 `type="text" inputmode="decimal"` 或 `numeric`，需要步进时用自绘加减按钮）；
+- 未设 `appearance: none` 并重画外观的 `checkbox`、`radio`、`range`、`progress`、`meter`；
+- 未设 `novalidate` 的受约束表单，以及调用 `.reportValidity()` 弹出浏览器原生校验气泡。
 
 **同样禁止退化**：不能为了避开上述控件，让用户在普通文本框里手敲 `YYYY-MM-DD` 或选项名。必须做成能点选的控件：
 

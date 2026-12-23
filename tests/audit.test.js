@@ -81,14 +81,18 @@ test('源码硬编码扫描检出新增文件里的硬编码色值与像素，�
     'check:hardcoded-px@app.js:4'
   ]);
 
-  // Regression: raw native <select> and <input type="date"> in HTML/TSX are flagged, while hidden submit proxies are allowed.
+  // Regression: raw native <select>, <datalist>, <input type="date|file|number">, and reportValidity() are flagged,
+  // while hidden submit proxies and sr-only/hidden file proxies are allowed.
   const nativeIssues = scanSourceHardcoded([
     {
       path: 'modal.html',
       content: [
         '<dialog><input type="date" id="d"><select id="s"><option>A</option></select></dialog>',
         '<select tabindex="-1" aria-hidden="true" hidden><option>A</option></select>',
-        '<input type="text" placeholder="ok">'
+        '<input type="text" inputmode="decimal" placeholder="ok">',
+        '<input type="number" min="1"><input type="file"><datalist id="dl"></datalist>',
+        '<input type="file" hidden><input type="file" class="sr-only">',
+        '<script>field.reportValidity();</script>'
       ].join('\n')
     },
     {
@@ -101,6 +105,10 @@ test('源码硬编码扫描检出新增文件里的硬编码色值与像素，�
   assert.deepEqual(nativeIssues.map(i => `${i.rule}@${i.selector}`), [
     'check:native-control@modal.html:1',
     'check:native-control@modal.html:1',
+    'check:native-control@modal.html:4',
+    'check:native-control@modal.html:4',
+    'check:native-control@modal.html:4',
+    'check:native-control@modal.html:6',
     'check:native-control@Form.tsx:1'
   ]);
 

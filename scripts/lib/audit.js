@@ -11,7 +11,10 @@ const NAMED_COLOR_LITERAL = /(?:^|[:\s,(])(white|black|red|blue|green|gray|grey|
 const PX_LITERAL = /(?<![\w.])(\d+(?:\.\d+)?|\.\d+)px\b/gi;
 const REM_LITERAL = /(?<![\w.])(\d+(?:\.\d+)?|\.\d+)rem\b/gi;
 const NATIVE_SELECT_TAG = /<select\b([^>]*)>/gi;
-const NATIVE_POPUP_INPUT_TAG = /<input\b([^>]*\btype\s*=\s*(?:["']?(?:date|time|datetime-local|month|week|color)["']?)[^>]*)>/gi;
+const NATIVE_DATALIST_TAG = /<datalist\b([^>]*)>/gi;
+const NATIVE_POPUP_INPUT_TAG = /<input\b([^>]*\btype\s*=\s*(?:["']?(?:date|time|datetime-local|month|week|color|file|number)["']?)[^>]*)>/gi;
+const REPORT_VALIDITY_CALL = /\.reportValidity\s*\(/g;
+const IS_VISUALLY_HIDDEN_FILE = /\bhidden\b|\b(?:class|className)\s*=\s*["'][^"']*(?:sr-only|visually-hidden)[^"']*["']|\bstyle\s*=\s*["'][^"']*display\s*:\s*none/i;
 const DIALOG_PICKER_TAG = /<dialog\b([^>]*)>/gi;
 const DIALOG_PICKER_HINT = /\b(?:id|class|className|aria-label)\s*=\s*["'][^"']*(?:picker|calendar|date|select|dropdown|日历|日期|下拉)[^"']*["']/i;
 const FORM_BLOCK = /<form\b([^>]*)>([\s\S]*?)<\/form>/gi;
@@ -94,16 +97,37 @@ export function scanSourceHardcoded(files) {
             box: null
           });
         }
-        for (const m of line.matchAll(NATIVE_POPUP_INPUT_TAG)) {
-          if (IS_HIDDEN_PROXY_ATTRS.test(m[1]) || /\bhidden\b/i.test(m[1])) continue;
-          const typeMatch = /\btype\s*=\s*["']?([a-z-]+)["']?/i.exec(m[1]);
-          const typeName = typeMatch ? typeMatch[1].toLowerCase() : 'date';
+        for (const m of line.matchAll(NATIVE_DATALIST_TAG)) {
           issues.push({
             rule: 'check:native-control',
             severity: 'rough',
             selector: `${file.path}:${i + 1}`,
-            message: `源码中直接使用了原生 <input type="${typeName}"> 控件（会弹出随系统变化的默认选择器）`,
-            fix: '改用自定义样式的日期/时间/取色浮层组件，仅提交用的原生代理控件需设 tabindex="-1" aria-hidden="true" 并隐藏',
+            message: '源码中使用了原生 <datalist> 联想菜单（会弹出随系统变化的默认下拉列表）',
+            fix: '改用自定义样式的联想浮层组件（保持键盘上下选择与 ARIA 语义）',
+            box: null
+          });
+        }
+        for (const m of line.matchAll(NATIVE_POPUP_INPUT_TAG)) {
+          if (IS_HIDDEN_PROXY_ATTRS.test(m[1]) || /\bhidden\b/i.test(m[1])) continue;
+          const typeMatch = /\btype\s*=\s*["']?([a-z-]+)["']?/i.exec(m[1]);
+          const typeName = typeMatch ? typeMatch[1].toLowerCase() : 'date';
+          if (typeName === 'file' && IS_VISUALLY_HIDDEN_FILE.test(m[1])) continue;
+          const message = typeName === 'number'
+            ? '源码中直接使用了原生 <input type="number"> 控件（会显示随系统变化的微调箭头）'
+            : typeName === 'file'
+              ? '源码中直接使用了可见的原生 <input type="file"> 控件（按钮与文案随系统变化）'
+              : `源码中直接使用了原生 <input type="${typeName}"> 控件（会弹出随系统变化的默认选择器）`;
+          const fix = typeName === 'number'
+            ? '改用 type="text" 搭配 inputmode="decimal"（或 numeric），需要步进时使用项目样式的自绘加减按钮'
+            : typeName === 'file'
+              ? '改为自绘上传按钮触发隐藏的原生文件输入（加 hidden 或 aria-hidden="true" tabindex="-1"），并用项目样式展示文件名'
+              : '改用自定义样式的日期/时间/取色浮层组件，仅提交用的原生代理控件需设 tabindex="-1" aria-hidden="true" 并隐藏';
+          issues.push({
+            rule: 'check:native-control',
+            severity: 'rough',
+            selector: `${file.path}:${i + 1}`,
+            message,
+            fix,
             box: null
           });
         }
@@ -119,6 +143,19 @@ export function scanSourceHardcoded(files) {
           });
         }
       }
+      if ((isScript || (isHtml && !inStyle)) && REPORT_VALIDITY_CALL.test(line)) {
+        REPORT_VALIDITY_CALL.lastIndex = 0;
+        issues.push({
+          rule: 'check:native-control',
+          severity: 'rough',
+          selector: `${file.path}:${i + 1}`,
+          message: '代码调用了 reportValidity()，会弹出随系统变化的浏览器原生校验气泡',
+          fix: '改用字段下方的项目样式行内错误提示（可参考 baseline/samples/controls.js 的 bindFormValidation）',
+          box: null
+        });
+      }
+      REPORT_VALIDITY_CALL.lastIndex = 0;
+
       let cssChunk = '';
 
       if (isScript) {

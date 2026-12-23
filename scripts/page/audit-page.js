@@ -185,20 +185,48 @@
 
   // Dedicated full-DOM native control pass so controls inside closed <dialog> or collapsed panels cannot slip through.
   if (document.body) {
-    for (const el of document.body.querySelectorAll('select, input')) {
+    for (const el of document.body.querySelectorAll('select, input, datalist, progress, meter')) {
       if (el.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')) continue;
       const isHiddenProxy = el.getAttribute('tabindex') === '-1' && el.getAttribute('aria-hidden') === 'true';
       if (isHiddenProxy || el.hidden) continue;
       const tag = el.tagName;
-      const type = tag === 'SELECT' ? 'select' : (el.getAttribute('type') || 'text').toLowerCase();
-      if (type === 'hidden') continue;
+      if (tag === 'DATALIST') {
+        push({
+          rule: 'check:native-control',
+          severity: 'rough',
+          selector: selectorOf(el),
+          message: '禁止使用原生 <datalist> 联想菜单（会弹出随系统变化的默认下拉列表）',
+          fix: '改用项目自定义样式的联想浮层组件（保留键盘上下选择与 ARIA 语义）',
+          box: null
+        });
+        continue;
+      }
       const cs = style(el);
       const inClosedDialog = Boolean(el.closest('dialog:not([open])'));
-      const ownHidden = cs.display === 'none' || cs.visibility === 'hidden';
-      if (type === 'file' && ownHidden && !inClosedDialog) continue;
       const sel = selectorOf(el);
       const rect = el.getBoundingClientRect();
       const box = rect.width > 0 && rect.height > 0 ? boxOf(rect) : null;
+
+      if (tag === 'PROGRESS' || tag === 'METER') {
+        const app = cs.appearance || cs.webkitAppearance || 'auto';
+        if (app !== 'none') {
+          push({
+            rule: 'check:native-control',
+            severity: 'rough',
+            selector: sel,
+            message: `控件 <${tag.toLowerCase()}> 仍使用随系统变化的浏览器默认外观（appearance: ${app}${inClosedDialog ? '，位于未打开弹窗内' : ''}）`,
+            fix: '设置 appearance: none 并自绘轨道与填充，或改用项目样式的语义进度条',
+            box
+          });
+        }
+        continue;
+      }
+
+      const type = tag === 'SELECT' ? 'select' : (el.getAttribute('type') || 'text').toLowerCase();
+      if (type === 'hidden') continue;
+      const ownHidden = cs.display === 'none' || cs.visibility === 'hidden';
+      const srOnlyFile = type === 'file' && !inClosedDialog && (ownHidden || (rect.width <= 2 && rect.height <= 2));
+      if (srOnlyFile) continue;
 
       if (tag === 'SELECT' || NATIVE_POPUP_INPUTS.has(type) || type === 'file') {
         push({
@@ -207,6 +235,15 @@
           selector: sel,
           message: `禁止直接使用浏览器原生 ${type} 控件（会弹出随系统变化的原生菜单或日历${inClosedDialog ? '，位于未打开弹窗内' : ''}）`,
           fix: '改用项目自定义样式的浮层/日历/按钮控件（保留键盘与 ARIA 语义），仅提交用的原生代理控件需设 tabindex="-1" aria-hidden="true" 并隐藏',
+          box
+        });
+      } else if (type === 'number') {
+        push({
+          rule: 'check:native-control',
+          severity: 'rough',
+          selector: sel,
+          message: `禁止直接使用原生 <input type="number"> 控件（会显示随系统变化的微调箭头${inClosedDialog ? '，位于未打开弹窗内' : ''}）`,
+          fix: '改用 type="text" 搭配 inputmode="decimal"（或 numeric），需要步进时使用项目样式的自绘加减按钮',
           box
         });
       } else if (NATIVE_STYLE_INPUTS.has(type)) {

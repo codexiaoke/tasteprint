@@ -106,7 +106,7 @@
 | `check:control-contrast` | 复选框、单选、开关低于 3:1；输入框边界低于 1.3:1 | 焦点环和表意图标 |
 | `check:font-family` | 中文文字缺少中文字体回退 | 是否加载了网络字体 |
 | `check:cjk-negative-tracking` | 含汉字文本的负字距 | — |
-| `check:native-control` | 原生下拉/日期/取色/文件控件、未重置外观的复选/单选/滑块、未设 `novalidate` 的受约束表单、居中模态 `<dialog>` 充当日期/下拉选择器或弹窗叠弹窗 | 是否退化成手打文本；自绘浮层是否好用；交互按钮是否误用原生 `title` 气泡 |
+| `check:native-control` | 原生 `<select>`、`<datalist>`、`date/time/color/file/number` 输入、未重置外观的复选/单选/滑块/进度条、未设 `novalidate` 或调用 `reportValidity()` 的原生校验气泡、居中模态 `<dialog>` 充当日期/下拉选择器或弹窗叠弹窗 | 是否退化成手打文本；自绘浮层是否好用；交互按钮是否误用原生 `title` 气泡 |
 | `check:state-color` | 样式表是否缺少 `:active` 按压态规则 | 悬停、按下、选中底色是否与语义角色匹配 |
 | `check:visible-focus` | 样式表移除焦点轮廓且无替代 | 逐个按 Tab，焦点环可见且不被遮挡 |
 | `check:target-size` | 可点区域宽或高不足 24px | — |
