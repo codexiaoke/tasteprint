@@ -23,7 +23,7 @@ function sampleColors(data, width, height, step) {
       entry.g += g;
       entry.b += b;
       entry.count += 1;
-      if (y < height * 0.12 || y >= height * 0.85 || x < width * 0.15 || x >= width * 0.72) {
+      if (y < height * 0.07 || y >= height * 0.88 || x < width * 0.05 || x >= width * 0.72) {
         entry.chromeCount++;
       }
       if (x + 1 < width && y + 1 < height &&
@@ -44,7 +44,7 @@ function sampleColors(data, width, height, step) {
       const chromeRatio = e.chromeCount / e.count;
       const flatRatio = e.flatCount / e.count;
       // Stable area order within each tier: UI fills, mixed colors, then content/texture.
-      const priority = chromeRatio >= 0.25 && flatRatio >= 0.45 ? 2
+      const priority = chromeRatio >= 0.20 && flatRatio >= 0.45 ? 2
         : chromeRatio < 0.10 || flatRatio < 0.10 ? 0 : 1;
       return { hex, rgb: [r, g, b], count: e.count, l: lch.l, c: lch.c, priority };
     })

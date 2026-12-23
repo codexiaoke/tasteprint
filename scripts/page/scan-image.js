@@ -63,7 +63,7 @@
       entry.g += g;
       entry.b += b;
       entry.count += 1;
-      if (y < ch * 0.12 || y >= ch * 0.85 || x < cw * 0.15 || x >= cw * 0.72) {
+      if (y < ch * 0.07 || y >= ch * 0.88 || x < cw * 0.05 || x >= cw * 0.72) {
         entry.chromeCount++;
       }
       if (x + 1 < cw && y + 1 < ch &&
@@ -80,7 +80,7 @@
     const chromeRatio = e.chromeCount / e.count;
     const flatRatio = e.flatCount / e.count;
     // Stable area order within each tier: UI fills, mixed colors, then content/texture.
-    const priority = chromeRatio >= 0.25 && flatRatio >= 0.45 ? 2
+    const priority = chromeRatio >= 0.20 && flatRatio >= 0.45 ? 2
       : chromeRatio < 0.10 || flatRatio < 0.10 ? 0 : 1;
     return { hex: toHex(...rgb), rgb, count: e.count, l: lch.l, c: lch.c, priority };
   }).sort((a, b) => b.count - a.count || (a.hex < b.hex ? -1 : 1));
