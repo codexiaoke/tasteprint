@@ -31,11 +31,7 @@ function featuresOf(knobs, mode) {
   };
 }
 
-// Build a synthetic RGBA desktop screenshot (600x400):
-// light canvas, 120px left sidebar, dark text bands, muted text, and 32px accent buttons.
-function makeSyntheticScreenshot() {
-  const width = 600;
-  const height = 400;
+function screenshot(width, height) {
   const data = new Uint8ClampedArray(width * height * 4);
   const fill = (x0, y0, x1, y1, [r, g, b]) => {
     for (let y = y0; y < y1; y++) {
@@ -45,6 +41,12 @@ function makeSyntheticScreenshot() {
       }
     }
   };
+  return { img: { width, height, data }, fill };
+}
+
+function makeSyntheticScreenshot() {
+  const { img, fill } = screenshot(600, 400);
+  const { width, height } = img;
   fill(0, 0, width, height, [252, 252, 252]); // #FCFCFC canvas
   fill(0, 0, 128, height, [242, 243, 245]);   // cool sidebar (~21% width)
   fill(128, 0, 130, height, [216, 219, 224]); // separator
@@ -57,7 +59,29 @@ function makeSyntheticScreenshot() {
   // Subtle input box (32px tall, bordered)
   fill(160, 200, 520, 232, [238, 238, 238]);
   fill(160, 248, 520, 280, [238, 238, 238]);
-  return { width, height, data };
+  return img;
+}
+
+function makeDarkEditorScreenshot() {
+  const { img, fill } = screenshot(1000, 600);
+  fill(0, 0, 1000, 600, [9, 9, 12]);
+  fill(0, 0, 56, 600, [19, 19, 24]);
+  fill(680, 0, 1000, 600, [19, 19, 24]);
+  fill(56, 0, 59, 600, [33, 33, 38]);
+  fill(680, 0, 683, 600, [33, 33, 38]);
+  // 中央木纹、深绿时间轴和低彩度标签。
+  for (let y = 120; y < 300; y++) {
+    fill(180, y, 600, y + 1, y % 2 ? [188, 125, 75] : [201, 134, 84]);
+  }
+  fill(100, 450, 650, 510, [32, 51, 47]);
+  fill(120, 462, 300, 474, [215, 240, 243]);
+  fill(120, 480, 300, 492, [117, 141, 134]);
+  fill(720, 90, 840, 99, [184, 184, 184]);
+  fill(720, 120, 840, 129, [119, 119, 119]);
+  // 顶栏和播控按钮合计仅占 0.066%，低于普通候选门槛。
+  fill(930, 18, 954, 30, [56, 189, 249]);
+  fill(360, 330, 372, 339, [56, 189, 249]);
+  return img;
 }
 
 test('按旋钮生成的界面，能确定性推回同一组旋钮（深浅色）', () => {
@@ -97,6 +121,61 @@ test('截图像素扫描能估算底色、强调色、控件高度和侧栏宽�
   assert.equal(inferred.knobs.accent.value, '#5156B8');
   assert.match(inferred.knobs.density.evidence, /估算值/);
   assert.equal(inferred.quantification.modules.controlHeight, 32);
+});
+
+test('暗色创作软件优先识别小面积实色按钮、中性边框和文字，并定位两侧面板', () => {
+  const img = makeDarkEditorScreenshot();
+  const scan = scanPixels(img);
+  const { accent, border, text, mutedText } = scan;
+  assert.deepEqual({ accent, border, text, mutedText }, {
+    accent: '#38BDF9', border: '#212126', text: '#B8B8B8', mutedText: '#777777'
+  });
+  assert.deepEqual(scan.regions.find(r => r.role === 'icon-rail-candidate'),
+    { role: 'icon-rail-candidate', width: 56, widthRatio: 0.06 });
+  assert.deepEqual(scan.regions.find(r => r.role === 'right-panel-candidate'),
+    { role: 'right-panel-candidate', width: 320, widthRatio: 0.32 });
+  assert.deepEqual(scan, scanPixels(img));
+});
+
+test('截图缺少合适的中性灰时，正文、次要文字和边框各自回退到低彩度颜色', () => {
+  const { img, fill } = screenshot(300, 200);
+  fill(0, 0, 300, 200, [9, 9, 12]);
+  fill(0, 0, 300, 2, [32, 51, 47]);
+  fill(30, 30, 120, 42, [215, 240, 243]);
+  fill(30, 60, 120, 72, [117, 141, 134]);
+  const { text, mutedText, border } = scanPixels(img);
+  assert.equal(text, '#D7F0F3');
+  assert.equal(mutedText, '#758D86');
+  assert.equal(border, '#20332F');
+});
+
+test('外围纹理和中央纯色按普通门槛筛选，无界面强调色时仍可回退', () => {
+  const { img, fill } = screenshot(600, 400);
+  fill(0, 0, 600, 400, [9, 9, 12]);
+  fill(200, 160, 212, 172, [250, 125, 10]);
+  for (let y = 0; y < 12; y += 2) fill(500, y, 512, y + 1, [30, 200, 80]);
+  assert.equal(scanPixels(img).accent, null);
+  fill(200, 160, 400, 260, [250, 125, 10]);
+  assert.equal(scanPixels(img).accent, '#FA7D0A');
+  fill(500, 30, 520, 50, [60, 120, 250]);
+  assert.equal(scanPixels(img).accent, '#3C78FA');
+});
+
+test('分栏按逻辑宽度判定，同一行内多次跳色不能冒充三行边界', () => {
+  const { img, fill } = screenshot(1200, 400);
+  fill(0, 0, 1200, 400, [9, 9, 12]);
+  for (const x of [96, 240, 800]) {
+    for (let i = 0; i < 6; i += 2) fill(x + i, 0, x + i + 1, 150, [100, 100, 100]);
+  }
+  fill(132, 0, 134, 400, [100, 100, 100]); // 超过总宽的 10%
+  const retina = { ...img, devicePixelRatio: 2 };
+  assert.deepEqual(scanPixels(retina).regions, []);
+  fill(96, 150, 98, 400, [100, 100, 100]);
+  fill(800, 150, 802, 400, [100, 100, 100]);
+  assert.deepEqual(scanPixels(retina).regions, [
+    { role: 'icon-rail-candidate', width: 48, widthRatio: 0.08 },
+    { role: 'right-panel-candidate', width: 200, widthRatio: 0.33 }
+  ]);
 });
 
 test('summarizeSnapshot 过滤代码块配色，并识别无彩色强调时的深色主按钮', () => {
@@ -247,6 +326,14 @@ test('CLI 输出采集/扫描脚本，并无缝衔接 tokens.mjs', t => {
   const scn = spawnSync(process.execPath, [referenceCli, '--print-scanner'], { encoding: 'utf8' });
   assert.equal(scn.status, 0, scn.stderr);
   assert.match(scn.stdout, /tasteprint-scan/);
+  const scanPage = new Function('document', 'return (' + scn.stdout + '\n)');
+  for (const img of [makeSyntheticScreenshot(), makeDarkEditorScreenshot()]) {
+    const result = scanPage({
+      querySelector: () => ({ complete: true, naturalWidth: img.width, naturalHeight: img.height }),
+      createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: () => img }) })
+    });
+    assert.deepEqual(result, scanPixels(img));
+  }
 
   writeFileSync(join(dir, 'est.json'), JSON.stringify({
     canvas: '#FFFFFF', text: '#111111', mutedText: '#595959', accent: '#2563EB', controlHeight: 28, controlRadius: 6

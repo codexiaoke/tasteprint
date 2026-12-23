@@ -15,13 +15,22 @@ function sampleColors(data, width, height, step) {
   const buckets = new Map();
   for (let y = 0; y < height; y += step) {
     for (let x = 0; x < width; x += step) {
-      const [r, g, b] = pixelAt(data, width, x, y);
+      const rgb = pixelAt(data, width, x, y);
+      const [r, g, b] = rgb;
       const key = `${r >> 3}|${g >> 3}|${b >> 3}`;
-      const entry = buckets.get(key) ?? { r: 0, g: 0, b: 0, count: 0 };
+      const entry = buckets.get(key) ?? { r: 0, g: 0, b: 0, count: 0, chromeCount: 0, flatCount: 0 };
       entry.r += r;
       entry.g += g;
       entry.b += b;
       entry.count += 1;
+      if (y < height * 0.12 || y >= height * 0.85 || x < width * 0.15 || x >= width * 0.72) {
+        entry.chromeCount++;
+      }
+      if (x + 1 < width && y + 1 < height &&
+          colorDist(rgb, pixelAt(data, width, x + 1, y)) <= 8 &&
+          colorDist(rgb, pixelAt(data, width, x, y + 1)) <= 8) {
+        entry.flatCount++;
+      }
       buckets.set(key, entry);
     }
   }
@@ -32,7 +41,12 @@ function sampleColors(data, width, height, step) {
       const b = Math.round(e.b / e.count);
       const hex = toHex(r, g, b);
       const lch = rgbToOklch([r / 255, g / 255, b / 255]);
-      return { hex, rgb: [r, g, b], count: e.count, l: lch.l, c: lch.c, h: lch.h };
+      const chromeRatio = e.chromeCount / e.count;
+      const flatRatio = e.flatCount / e.count;
+      // Stable area order within each tier: UI fills, mixed colors, then content/texture.
+      const priority = chromeRatio >= 0.25 && flatRatio >= 0.45 ? 2
+        : chromeRatio < 0.10 || flatRatio < 0.10 ? 0 : 1;
+      return { hex, rgb: [r, g, b], count: e.count, l: lch.l, c: lch.c, priority };
     })
     .sort((a, b) => b.count - a.count || (a.hex < b.hex ? -1 : 1));
 }
@@ -70,24 +84,11 @@ function scanBands(data, width, height, canvasRgb, scale) {
     }
   }
 
-  // Horizontal scan for left/right margins and sidebar split boundary.
-  const splits = new Map();
+  // Horizontal scan for left margins.
   for (const y of rows) {
     let left = 0;
     while (left < width && colorDist(pixelAt(data, width, left, y), canvasRgb) <= threshold) left++;
     if (left > 0 && left < width * 0.4) margins.push(Math.round(left / scale));
-
-    // Detect persistent vertical edge/fill boundary in 12%~38% width range (sidebar candidate).
-    const minX = Math.floor(width * 0.12);
-    const maxX = Math.floor(width * 0.38);
-    for (let x = minX; x < maxX; x++) {
-      const a = pixelAt(data, width, x, y);
-      const b = pixelAt(data, width, x + 1, y);
-      if (colorDist(a, b) >= 16) {
-        const bucket = Math.round((x / scale) / 4) * 4;
-        splits.set(bucket, (splits.get(bucket) ?? 0) + 1);
-      }
-    }
   }
 
   const pickTop = map => [...map.entries()]
@@ -95,15 +96,34 @@ function scanBands(data, width, height, canvasRgb, scale) {
 
   const topHeights = pickTop(controlHeights);
   const topGaps = pickTop(gaps).slice(0, 6).map(([px, count]) => ({ px, count }));
-  const topSplits = pickTop(splits);
-  const sidebarWidth = topSplits.length && topSplits[0][1] >= 3 ? topSplits[0][0] : null;
+  const logicalWidth = Math.round(width / scale);
+  const regions = [];
+  function addRegion(role, minX, maxX, grid = 1) {
+    const splits = new Map();
+    for (const y of rows) {
+      const seen = new Set();
+      for (let x = Math.ceil(minX); x <= maxX; x++) {
+        if (colorDist(pixelAt(data, width, x - 1, y), pixelAt(data, width, x, y)) >= 16) {
+          seen.add(Math.round(x / scale / grid) * grid);
+        }
+      }
+      for (const split of seen) splits.set(split, (splits.get(split) ?? 0) + 1);
+    }
+    const [best] = pickTop(splits);
+    if (!best || best[1] < 3) return;
+    const size = role === 'right-panel-candidate' ? logicalWidth - best[0] : best[0];
+    regions.push({ role, width: size, widthRatio: round(size / logicalWidth, 2) });
+  }
+  addRegion('sidebar-candidate', width * 0.12, width * 0.38, 4);
+  addRegion('icon-rail-candidate', 40 * scale, Math.min(96 * scale, width * 0.10));
+  addRegion('right-panel-candidate', width * 0.62, width * 0.86);
   const marginX = margins.length ? margins.sort((a, b) => a - b)[Math.floor(margins.length / 2)] : null;
 
   return {
     controlHeight: topHeights.length ? topHeights[0][0] : null,
     gaps: topGaps,
     marginX,
-    sidebarWidth
+    regions
   };
 }
 
@@ -127,26 +147,24 @@ export function scanPixels({ width, height, data, devicePixelRatio = 1 }) {
 
   // Greys (low chroma) sorted by area weight.
   const greys = palette.filter(p => p.c < 0.04).slice(0, 10);
-  const textCandidates = greys.filter(p => contrastRatio(p.hex, canvas) >= 4.5);
-  const text = textCandidates.length
-    ? textCandidates.sort((a, b) => contrastRatio(b.hex, canvas) - contrastRatio(a.hex, canvas))[0].hex
-    : (isDark ? '#EEEEEE' : '#1A1A1A');
+  const neutrals = palette.filter(p => p.c < 0.022).slice(0, 10);
+  const contrast = p => contrastRatio(p.hex, canvas);
+  const bestText = colors => colors.filter(p => contrast(p) >= 4.5)
+    .sort((a, b) => contrast(b) - contrast(a))[0];
+  const textEntry = bestText(neutrals) ?? bestText(greys);
+  const text = textEntry?.hex ?? (isDark ? '#EEEEEE' : '#1A1A1A');
 
   const strongest = contrastRatio(text, canvas);
-  const mutedEntry = greys.find(p => {
-    const ratio = contrastRatio(p.hex, canvas);
-    return ratio >= 2.2 && ratio < strongest * 0.78;
-  });
-  const borderEntry = greys.find(p => {
-    const ratio = contrastRatio(p.hex, canvas);
-    return ratio >= 1.15 && ratio <= 2.6 && p.hex !== canvas;
-  });
+  const findGrey = matches => neutrals.find(matches) ?? greys.find(matches);
+  const mutedEntry = findGrey(p => contrast(p) >= 2.2 && contrast(p) < strongest * 0.78);
+  const borderEntry = findGrey(p => contrast(p) >= 1.15 && contrast(p) <= 2.6);
 
   // Chromatic accent candidate (meaningful area, chroma >= 0.06, distinct from canvas).
   const totalSamples = palette.reduce((s, p) => s + p.count, 0);
   const accents = palette.filter(p =>
-    p.c >= 0.06 && contrastRatio(p.hex, canvas) >= 1.5 && p.count >= Math.max(2, totalSamples * 0.001)
-  );
+    p.c >= 0.06 && p.count >= Math.max(2, totalSamples * (p.priority === 2 ? 0.0003 : 0.001)) &&
+    contrast(p) >= 1.5
+  ).sort((a, b) => b.priority - a.priority);
   const darkSolid = !isDark
     ? greys.find(p => p.l < 0.25 && p.count >= totalSamples * 0.004 && p.hex !== text)
     : greys.find(p => p.l > 0.85 && p.count >= totalSamples * 0.004 && p.hex !== text);
@@ -157,14 +175,6 @@ export function scanPixels({ width, height, data, devicePixelRatio = 1 }) {
   const bands = scanBands(data, width, height, canvasEntry.rgb, scale);
   const logicalWidth = Math.round(width / scale);
   const logicalHeight = Math.round(height / scale);
-  const regions = [];
-  if (bands.sidebarWidth) {
-    regions.push({
-      role: 'sidebar-candidate',
-      width: bands.sidebarWidth,
-      widthRatio: round(bands.sidebarWidth / logicalWidth, 2)
-    });
-  }
 
   return {
     kind: 'tasteprint-scan',
@@ -181,7 +191,7 @@ export function scanPixels({ width, height, data, devicePixelRatio = 1 }) {
     greys: greys.map(g => ({ hex: g.hex, weight: g.count })),
     spacing: bands.gaps,
     marginX: bands.marginX,
-    regions,
+    regions: bands.regions,
     palette: palette.slice(0, 8).map(p => ({
       hex: p.hex,
       ratio: round(p.count / totalSamples, 3),

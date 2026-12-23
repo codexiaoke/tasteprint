@@ -55,40 +55,57 @@
   const buckets = new Map();
   for (let y = 0; y < ch; y += step) {
     for (let x = 0; x < cw; x += step) {
-      const [r, g, b] = pxAt(x, y);
+      const rgb = pxAt(x, y);
+      const [r, g, b] = rgb;
       const key = `${r >> 3}|${g >> 3}|${b >> 3}`;
-      const e = buckets.get(key) ?? { r: 0, g: 0, b: 0, count: 0 };
-      e.r += r; e.g += g; e.b += b; e.count += 1;
-      buckets.set(key, e);
+      const entry = buckets.get(key) ?? { r: 0, g: 0, b: 0, count: 0, chromeCount: 0, flatCount: 0 };
+      entry.r += r;
+      entry.g += g;
+      entry.b += b;
+      entry.count += 1;
+      if (y < ch * 0.12 || y >= ch * 0.85 || x < cw * 0.15 || x >= cw * 0.72) {
+        entry.chromeCount++;
+      }
+      if (x + 1 < cw && y + 1 < ch &&
+          dist(rgb, pxAt(x + 1, y)) <= 8 &&
+          dist(rgb, pxAt(x, y + 1)) <= 8) {
+        entry.flatCount++;
+      }
+      buckets.set(key, entry);
     }
   }
   const palette = [...buckets.values()].map(e => {
     const rgb = [Math.round(e.r / e.count), Math.round(e.g / e.count), Math.round(e.b / e.count)];
     const lch = oklch(rgb);
-    return { hex: toHex(...rgb), rgb, count: e.count, l: lch.l, c: lch.c, h: lch.h };
+    const chromeRatio = e.chromeCount / e.count;
+    const flatRatio = e.flatCount / e.count;
+    // Stable area order within each tier: UI fills, mixed colors, then content/texture.
+    const priority = chromeRatio >= 0.25 && flatRatio >= 0.45 ? 2
+      : chromeRatio < 0.10 || flatRatio < 0.10 ? 0 : 1;
+    return { hex: toHex(...rgb), rgb, count: e.count, l: lch.l, c: lch.c, priority };
   }).sort((a, b) => b.count - a.count || (a.hex < b.hex ? -1 : 1));
 
   const canvasEntry = palette[0];
   const isDark = canvasEntry.l < 0.5;
   const greys = palette.filter(p => p.c < 0.04).slice(0, 10);
-  const textCandidates = greys.filter(p => ratio(p.rgb, canvasEntry.rgb) >= 4.5);
-  const textEntry = textCandidates.length
-    ? textCandidates.sort((a, b) => ratio(b.rgb, canvasEntry.rgb) - ratio(a.rgb, canvasEntry.rgb))[0]
-    : null;
-  const text = textEntry ? textEntry.hex : (isDark ? '#EEEEEE' : '#1A1A1A');
-  const strongest = textEntry ? ratio(textEntry.rgb, canvasEntry.rgb) : 12;
-  const mutedEntry = greys.find(p => {
-    const r = ratio(p.rgb, canvasEntry.rgb);
-    return r >= 2.2 && r < strongest * 0.78;
-  });
-  const borderEntry = greys.find(p => {
-    const r = ratio(p.rgb, canvasEntry.rgb);
-    return r >= 1.15 && r <= 2.6 && p.hex !== canvasEntry.hex;
-  });
+  const neutrals = palette.filter(p => p.c < 0.022).slice(0, 10);
+  const contrast = p => ratio(p.rgb, canvasEntry.rgb);
+  const bestText = colors => colors.filter(p => contrast(p) >= 4.5)
+    .sort((a, b) => contrast(b) - contrast(a))[0];
+  const textEntry = bestText(neutrals) ?? bestText(greys);
+  const textRgb = textEntry?.rgb ?? (isDark ? [238, 238, 238] : [26, 26, 26]);
+  const text = toHex(...textRgb);
+  const strongest = ratio(textRgb, canvasEntry.rgb);
+  const findGrey = matches => neutrals.find(matches) ?? greys.find(matches);
+  const mutedEntry = findGrey(p => contrast(p) >= 2.2 && contrast(p) < strongest * 0.78);
+  const borderEntry = findGrey(p => contrast(p) >= 1.15 && contrast(p) <= 2.6);
+
+  // Chromatic accent candidate (meaningful area, chroma >= 0.06, distinct from canvas).
   const totalSamples = palette.reduce((s, p) => s + p.count, 0);
   const accents = palette.filter(p =>
-    p.c >= 0.06 && ratio(p.rgb, canvasEntry.rgb) >= 1.5 && p.count >= Math.max(2, totalSamples * 0.001)
-  );
+    p.c >= 0.06 && p.count >= Math.max(2, totalSamples * (p.priority === 2 ? 0.0003 : 0.001)) &&
+    contrast(p) >= 1.5
+  ).sort((a, b) => b.priority - a.priority);
   const darkSolid = !isDark
     ? greys.find(p => p.l < 0.25 && p.count >= totalSamples * 0.004 && p.hex !== text)
     : greys.find(p => p.l > 0.85 && p.count >= totalSamples * 0.004 && p.hex !== text);
@@ -101,7 +118,6 @@
   const heights = new Map();
   const gaps = new Map();
   const margins = [];
-  const splits = new Map();
 
   for (const x of cols) {
     let runType = null;
@@ -126,18 +142,30 @@
     let left = 0;
     while (left < cw && dist(pxAt(left, y), canvasEntry.rgb) <= 24) left++;
     if (left > 0 && left < cw * 0.4) margins.push(Math.round(left / effectiveScale));
-    for (let x = Math.floor(cw * 0.12); x < Math.floor(cw * 0.38); x++) {
-      if (dist(pxAt(x, y), pxAt(x + 1, y)) >= 16) {
-        const b = Math.round((x / effectiveScale) / 4) * 4;
-        splits.set(b, (splits.get(b) ?? 0) + 1);
-      }
-    }
   }
   const sortMap = m => [...m.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
   const topH = sortMap(heights);
-  const topS = sortMap(splits);
   const logicalWidth = Math.round(width / estScale);
-  const sidebarWidth = topS.length && topS[0][1] >= 3 ? topS[0][0] : null;
+  const regions = [];
+  function addRegion(role, minX, maxX, grid = 1) {
+    const splits = new Map();
+    for (const y of rows) {
+      const seen = new Set();
+      for (let x = Math.ceil(minX); x <= maxX; x++) {
+        if (dist(pxAt(x - 1, y), pxAt(x, y)) >= 16) {
+          seen.add(Math.round(x / effectiveScale / grid) * grid);
+        }
+      }
+      for (const split of seen) splits.set(split, (splits.get(split) ?? 0) + 1);
+    }
+    const [best] = sortMap(splits);
+    if (!best || best[1] < 3) return;
+    const size = role === 'right-panel-candidate' ? logicalWidth - best[0] : best[0];
+    regions.push({ role, width: size, widthRatio: round(size / logicalWidth, 2) });
+  }
+  addRegion('sidebar-candidate', cw * 0.12, cw * 0.38, 4);
+  addRegion('icon-rail-candidate', 40 * effectiveScale, Math.min(96 * effectiveScale, cw * 0.10));
+  addRegion('right-panel-candidate', cw * 0.62, cw * 0.86);
 
   return {
     kind: 'tasteprint-scan',
@@ -154,7 +182,7 @@
     greys: greys.map(g => ({ hex: g.hex, weight: g.count })),
     spacing: sortMap(gaps).slice(0, 6).map(([px, count]) => ({ px, count })),
     marginX: margins.length ? margins.sort((a, b) => a - b)[Math.floor(margins.length / 2)] : null,
-    regions: sidebarWidth ? [{ role: 'sidebar-candidate', width: sidebarWidth, widthRatio: round(sidebarWidth / logicalWidth, 2) }] : [],
+    regions,
     palette: palette.slice(0, 8).map(p => ({ hex: p.hex, ratio: round(p.count / totalSamples, 3), chroma: round(p.c, 3) }))
   };
 })()
