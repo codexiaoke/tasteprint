@@ -95,13 +95,15 @@ node "$SKILL_DIR/scripts/reference.mjs" \
     "technique": "点击列表行从右侧滑出检视抽屉（dialog.drawer），保留左侧列表视野并允许直接切换条目，日历 popover 紧贴输入框下方左对齐展开",
     "scope": "列表详情与订阅、任务编辑",
     "source": "linear-1",
-    "device": "desktop",
+    "device": "all",
     "tags": ["抽屉", "编辑", "弹窗", "日历", "直接操作"]
   }
 ]
 ```
 
-`device` 可选 `desktop`、`web`、`mobile`、`all`。入库会自动查重，且不影响个人偏好：
+按技巧的适用范围填 `device`。宽屏网页工作台与桌面软件通用的布局或交互标 `all`，别因参考来自网页就只标 `web`。仅网页适用的标 `web`，原生桌面窗口特有的行为（如窗口失焦后的选中态、原生分栏拖动）标 `desktop`，仅适用窄屏移动端的标 `mobile`。
+
+入库会自动查重，且不影响个人偏好：
 
 ```sh
 node "$SKILL_DIR/scripts/techniques.mjs" add --input "$HOME/.tasteprint/references/<编号>/tips.json"
