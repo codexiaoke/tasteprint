@@ -171,6 +171,63 @@ test('summarizeSnapshot 过滤代码块配色，并识别无彩色强调时的�
   assert.equal(summarizeSnapshot(linearLike).accent, '#5E6AD2');
 });
 
+const page = {
+  kind: 'tasteprint-snapshot', version: 1, canvas: '#F4F7FA',
+  text: [], controls: [], fonts: [], surfaces: [], separators: [], transitions: []
+};
+
+test('缺少严格灰阶时，Stripe 风格蓝灰正文和次要文字参与旋钮推算', () => {
+  const body = { background: page.canvas, size: 14, lineHeight: 22, chars: 120 };
+  const text = [
+    { ...body, color: '#1A2C44' },
+    { ...body, color: '#50617A', chars: 60 },
+    { ...body, color: '#0000FF', chars: 300, link: true }
+  ];
+  const features = summarizeSnapshot({ ...page, text });
+  assert.equal(features.text, '#1A2C44');
+  assert.equal(features.mutedText, '#50617A');
+  assert.deepEqual(features.greys.map(g => g.hex), [page.canvas, '#1A2C44', '#50617A']);
+  assert.equal(inferKnobs(baseline, features).knobs.neutral.value, 'cool');
+  assert.equal(summarizeSnapshot({ ...page, text: [...text, { ...body, color: '#555555' }] }).text, '#555555');
+});
+
+test('只有高彩度文字时，兜底只取对比度足够的非链接正文', () => {
+  const body = { background: page.canvas, size: 14, lineHeight: 22, chars: 120 };
+  const text = [
+    { ...body, color: '#0000FF', link: true },
+    { ...body, color: '#FFFF00' },
+    { ...body, color: '#000000', code: true },
+    { ...body, color: '#AA2255' }
+  ];
+  const features = summarizeSnapshot({ ...page, text });
+  assert.equal(features.text, '#AA2255');
+  assert.deepEqual(features.greys.map(g => g.hex), [page.canvas, '#AA2255']);
+});
+
+test('控件尺寸优先采样实框控件，仅有小透明按钮时保留原采样', () => {
+  const small = { kind: 'button', height: 21, radius: 0, backgroundAlpha: 0, borderWidth: 0, count: 40 };
+  const controls = [
+    small, { ...small, radius: 11, count: 60 },
+    { ...small, height: 32, radius: 6, borderWidth: 1, borderColor: '#DDDDDD', count: 3 }
+  ];
+  const features = summarizeSnapshot({ ...page, controls });
+  assert.equal(features.controlHeight, 32);
+  assert.equal(features.controlRadius, 6);
+  assert.equal(features.controlSamples, 3);
+  assert.equal(features.pill, false);
+  const mixed = summarizeSnapshot({ ...page, controls: [
+    small,
+    { ...small, kind: 'input', count: 1 },
+    { ...small, backgroundAlpha: 0.08, count: 1 },
+    { ...small, borderWidth: 1, borderColor: '#DDDDDD', count: 1 },
+    { ...small, height: 26, count: 1 }
+  ] });
+  assert.equal(mixed.controlSamples, 4);
+  const fallback = summarizeSnapshot({ ...page, controls: [small] });
+  assert.equal(fallback.controlHeight, 21);
+  assert.equal(fallback.controlSamples, 40);
+});
+
 test('缺失数值记为待定，非法输入抛出中文错误', () => {
   const res = inferKnobs(baseline, { canvas: '#FFF', text: '#111', controlHeight: 28 });
   assert.equal(res.knobs.density.value, 'compact');

@@ -43,12 +43,17 @@ export function summarizeSnapshot(snapshot) {
   const onPage = item => contrastRatio(item.background, canvas) < 1.25;
   const pageText = snapshot.text.filter(item => onPage(item) && !item.code);
 
-  const greyText = new Map();
-  for (const item of pageText) {
-    if (!isGrey(item.color) || contrastRatio(item.color, canvas) < 1.5) continue;
-    greyText.set(item.color, (greyText.get(item.color) ?? 0) + item.chars);
+  const visibleText = pageText.filter(item => contrastRatio(item.color, canvas) >= 1.5);
+  let candidates = visibleText.filter(item => isGrey(item.color));
+  if (!candidates.length) candidates = visibleText.filter(item => chroma(item.color) < 0.08);
+  if (!candidates.length) {
+    candidates = visibleText.filter(item => !item.link && contrastRatio(item.color, canvas) >= 3);
   }
-  const ranked = [...greyText].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+  const charsByColor = new Map();
+  for (const item of candidates) {
+    charsByColor.set(item.color, (charsByColor.get(item.color) ?? 0) + item.chars);
+  }
+  const ranked = [...charsByColor].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   const text = ranked.slice(0, 3)
     .map(([color]) => color)
     .sort((a, b) => contrastRatio(b, canvas) - contrastRatio(a, canvas))[0] ?? null;
@@ -67,11 +72,14 @@ export function summarizeSnapshot(snapshot) {
     .map(item => item.size))].sort((a, b) => a - b).slice(-4);
 
   const single = snapshot.controls.filter(c => c.kind !== 'textarea' && c.height >= 20 && c.height <= 56);
-  const controlHeight = mode(single, c => c.height);
+  const styledSingle = single.filter(c =>
+    c.kind !== 'button' || c.backgroundAlpha >= 0.08 || c.borderWidth >= 1 || c.height >= 26);
+  const sizing = styledSingle.length ? styledSingle : single;
+  const controlHeight = mode(sizing, c => c.height);
   const isPill = c => c.radius >= c.height / 2 - 0.5;
-  const pillCount = single.filter(isPill).reduce((sum, c) => sum + c.count, 0);
-  const singleCount = single.reduce((sum, c) => sum + c.count, 0);
-  const controlRadius = mode(single.filter(c => !isPill(c)), c => c.radius);
+  const pillCount = sizing.filter(isPill).reduce((sum, c) => sum + c.count, 0);
+  const singleCount = sizing.reduce((sum, c) => sum + c.count, 0);
+  const controlRadius = mode(sizing.filter(c => !isPill(c)), c => c.radius);
   const bordered = single.filter(c => c.borderWidth >= 1);
   const border = mode(bordered.filter(c => c.kind !== 'button'), c => c.borderColor)
     ?? mode(bordered, c => c.borderColor);

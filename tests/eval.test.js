@@ -95,6 +95,26 @@ test('盲选计划确定性一致、绝不在盲选页泄露版本名，并正�
   assert.match(specialHtml, /价格 \$' \$& \$\$ 测试/);
 });
 
+test('同一版本同一任务多次出场，审计各项分别取最大值，投票仍按场计数', () => {
+  const a = { variant: 'A', image: 'a.png', audit: { blocking: 4, rough: 100, detail: 3 } };
+  const b = { variant: 'B', image: 'b.png', audit: { blocking: 1, rough: 2 } };
+  const c = { variant: 'C', image: 'c.png' };
+  const { answerKey } = createBlindPlan({ pairs: [
+    { taskId: 'chat', candidateA: a, candidateB: b },
+    { taskId: 'chat', candidateA: c, candidateB: { ...a, audit: { blocking: 2, rough: 110, detail: 1 } } },
+    { taskId: 'chat', candidateA: b, candidateB: c },
+    { taskId: 'settings', candidateA: a, candidateB: c }
+  ] });
+  const votes = answerKey.pairs.map(({ pairId }) => ({ pairId, choice: 'tie' }));
+  const report = scoreBlindEval({ answerKey, votes });
+  const [first, second, third] = report.variants;
+  assert.equal(first.ties, 3);
+  assert.deepEqual(first.auditTotals, { blocking: 8, rough: 210, detail: 6, samples: 2 });
+  assert.deepEqual(second.auditTotals, { blocking: 1, rough: 2, detail: 0, samples: 1 });
+  assert.equal(third.auditTotals.samples, 0);
+  assert.match(renderEvalReport(report), /按任务去重/);
+});
+
 test('eval.mjs CLI 脱敏复制本地截图文件名，生成盲选页并揭盲输出报告', t => {
   const dir = mkdtempSync(join(tmpdir(), 'tp-eval-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

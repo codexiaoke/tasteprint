@@ -108,9 +108,12 @@ export function addTechniques(existing, candidates, { maxPerBatch = 3 } = {}) {
 }
 
 export function searchTechniques(items, query, { device = null, limit = 10 } = {}) {
-  const filtered = items.filter(item => !device || item.device === device || item.device === 'all');
+  const isWide = d => d === 'desktop' || d === 'web';
+  const exact = item => !device || device === 'all' || item.device === device || item.device === 'all';
+  const filtered = items.filter(item => exact(item) || (isWide(device) && isWide(item.device)));
+  const byDevice = (a, b) => Number(exact(b)) - Number(exact(a));
   if (typeof query !== 'string' || !query.trim()) {
-    return filtered.slice(0, limit);
+    return filtered.sort(byDevice).slice(0, limit);
   }
   const q = query.trim().toLowerCase();
   const qParts = q.split(/\s+/).filter(Boolean);
@@ -130,7 +133,8 @@ export function searchTechniques(items, query, { device = null, limit = 10 } = {
       return { item, score };
     })
     .filter(r => r.score > 0)
-    .sort((a, b) => b.score - a.score || (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0))
+    .sort((a, b) => b.score - a.score || byDevice(a.item, b.item)
+      || (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0))
     .slice(0, limit)
     .map(r => r.item);
 }

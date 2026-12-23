@@ -138,26 +138,22 @@ export function scoreBlindEval({ answerKey, votes }) {
         ties: 0,
         total: 0,
         decidedWinRate: null,
-        auditTotals: { blocking: 0, rough: 0, detail: 0, samples: 0 }
+        auditsByTask: new Map()
       });
     }
     return variants.get(name);
   };
 
   for (const p of answerKey.pairs) {
-    const lv = ensureVariant(p.leftVariant);
-    const rv = ensureVariant(p.rightVariant);
-    if (p.leftAudit) {
-      lv.auditTotals.blocking += p.leftAudit.blocking;
-      lv.auditTotals.rough += p.leftAudit.rough;
-      lv.auditTotals.detail += p.leftAudit.detail;
-      lv.auditTotals.samples += 1;
-    }
-    if (p.rightAudit) {
-      rv.auditTotals.blocking += p.rightAudit.blocking;
-      rv.auditTotals.rough += p.rightAudit.rough;
-      rv.auditTotals.detail += p.rightAudit.detail;
-      rv.auditTotals.samples += 1;
+    for (const [name, audit] of [[p.leftVariant, p.leftAudit], [p.rightVariant, p.rightAudit]]) {
+      const { auditsByTask } = ensureVariant(name);
+      if (!audit) continue;
+      const previous = auditsByTask.get(p.taskId);
+      auditsByTask.set(p.taskId, {
+        blocking: Math.max(previous?.blocking ?? 0, audit.blocking ?? 0),
+        rough: Math.max(previous?.rough ?? 0, audit.rough ?? 0),
+        detail: Math.max(previous?.detail ?? 0, audit.detail ?? 0)
+      });
     }
   }
 
@@ -206,10 +202,17 @@ export function scoreBlindEval({ answerKey, votes }) {
   }
 
   const summary = [...variants.values()]
-    .map(v => {
+    .map(({ auditsByTask, ...v }) => {
+      const auditTotals = { blocking: 0, rough: 0, detail: 0, samples: auditsByTask.size };
+      for (const audit of auditsByTask.values()) {
+        auditTotals.blocking += audit.blocking;
+        auditTotals.rough += audit.rough;
+        auditTotals.detail += audit.detail;
+      }
       const decided = v.wins + v.losses;
       return {
         ...v,
+        auditTotals,
         decidedWinRate: decided > 0 ? Math.round((v.wins / decided) * 1000) / 10 : null
       };
     })
@@ -235,6 +238,8 @@ export function renderEvalReport(report) {
     `- **完成题数**：${report.votedPairs} / ${report.totalPairs}`,
     '',
     '## 各版本盲选胜率与程序检查下限',
+    '',
+    '各版本的程序检查结果按任务去重。同一任务多次出场时，各类问题分别取最大值。',
     '',
     '| 版本 | 胜 | 负 | 平 | 有效胜率 | 程序阻断故障 | 程序明显问题 |',
     '|---|---:|---:|---:|---:|---:|---:|'

@@ -61,6 +61,23 @@ test('技巧库支持顺序编号、每次上限 3 条、自动查重和按问�
   assert.match(reuse, /密集任务列表视觉噪音高 \| T01 \| linear-1/);
 });
 
+test('桌面与网页技巧相互召回，同分或空查询时优先本端和通用技巧，移动端独立', () => {
+  const items = ['web', 'mobile', 'all', 'desktop'].map((device, i) => ({
+    id: 'T0' + (i + 1), device, problem: '工作台拥挤', technique: '折叠侧栏', scope: '导航', source: '示例'
+  }));
+  const devices = (device, query) => searchTechniques(items, query, { device }).map(item => item.device);
+  for (const query of ['工作台', '']) {
+    assert.deepEqual(devices('desktop', query), ['all', 'desktop', 'web']);
+    assert.deepEqual(devices('web', query), ['web', 'all', 'desktop']);
+    assert.deepEqual(devices('mobile', query), ['mobile', 'all']);
+    assert.deepEqual(devices('all', query), ['web', 'mobile', 'all', 'desktop']);
+    assert.deepEqual(devices(undefined, query), devices('all', query));
+  }
+  assert.deepEqual(devices('desktop', '日历'), []);
+  items[0].tags = ['工作台'];
+  assert.equal(devices('desktop', '工作台')[0], 'web');
+});
+
 test('techniques.mjs CLI 写入 techniques.jsonl、techniques.md 与 reuse.md 并支持检索', t => {
   const dir = mkdtempSync(join(tmpdir(), 'tp-tech-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
