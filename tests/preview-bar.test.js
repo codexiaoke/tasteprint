@@ -54,6 +54,8 @@ test('生成的 preview-bar.js 语法合法、确定性一致且 CLI 正常输�
   assert.doesNotMatch(s1, /⇄/);
   assert.match(s1, /initialSig/);
   assert.match(s1, /tasteprint:change/);
+  assert.match(s1, /syncGroup/);
+  assert.match(s1, /removeProperty/);
 
   // Regenerating preview data with new initial knobs changes initialSig so stale localStorage resets.
   const dA = buildPreviewData(baseline, { radius: 1.25 }, { prefix: 'tp', mode: 'light' });

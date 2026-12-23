@@ -135,6 +135,29 @@ test('源码硬编码扫描检出新增文件里的硬编码色值与像素，�
     'check:native-control@craft.html:7',
     'check:state-color@craft.html:style'
   ]);
+
+  // Regression: multi-line :root / [data-theme] token extensions and structural layout geometry are allowed.
+  const openTokenIssues = scanSourceHardcoded([
+    {
+      path: 'open.html',
+      content: [
+        '<style>',
+        ':root {',
+        '  --app-canvas: #111214;',
+        '  --app-shadow: 0 12px 48px rgba(0, 0, 0, 0.45),',
+        '                0 4px 10px rgba(0, 0, 0, 0.2);',
+        '  --app-fine: #ffffff0c;',
+        '  --sidebar-w: 216px;',
+        '}',
+        '.shell { max-width: 1370px; display: grid; grid-template-columns: minmax(155px, 1.45fr) 1fr; padding: clamp(20px, 3vw, 48px); }',
+        '.card { background: var(--app-canvas); border: 1px solid var(--app-fine); box-shadow: var(--app-shadow); }',
+        'button:active { transform: scale(var(--tp-press-scale)); }',
+        '</style>',
+        '<button>保存</button><button>取消</button>'
+      ].join('\n')
+    }
+  ]);
+  assert.deepEqual(openTokenIssues, []);
 });
 
 test('summarizeAudit 按严重度排序、合并重复项并限制最多 10 条', () => {

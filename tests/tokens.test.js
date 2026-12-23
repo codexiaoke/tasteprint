@@ -85,7 +85,7 @@ test('默认值、确定性、相同输入不受旋钮键顺序影响', () => {
   assert.deepEqual(defaults.meta.knobs, baseline.defaults);
   assert.deepEqual(defaults.meta.adjustments, []);
   assert.deepEqual(Object.values(defaults.base.space), [4, 8, 12, 16, 20, 24, 32, 48]);
-  assert.deepEqual(Object.values(defaults.base.typography.size), [12, 14, 16, 20, 24]);
+  assert.deepEqual(Object.values(defaults.base.typography.size), [12, 14, 16, 20, 24, 36]);
   assert.deepEqual(defaults.base.typography.weight, { body: 400, action: 500, heading: 600 });
   assert.deepEqual(defaults.base.typography.lineHeight, { body: 20, cjk: 22 });
   const input = Object.freeze({ radius: 0.75, accent: '#abc' });
@@ -109,7 +109,13 @@ test('密度联动间距、控件和密集列表，正文不变，尺寸对齐�
         ...Object.values(base.space), ...Object.values(base.typography.lineHeight)]) {
         assert.ok(Number.isInteger(px) && px > 0 && px % 2 === 0);
       }
-      assert.deepEqual(Object.values(base.radius), [4, 6, 8, 12].map(v => Math.round(v * radius)));
+      assert.deepEqual(base.radius, {
+        sm: Math.round(4 * radius),
+        md: Math.round(6 * radius),
+        lg: Math.round(8 * radius),
+        xl: Math.round(12 * radius),
+        full: 9999
+      });
     }
   }
   assert.deepEqual(motions.map(motion => Object.values(generate({ motion }).base.motion)),

@@ -464,6 +464,15 @@
       let hasShadow = ownSurface.hasShadow;
 
       if (isCheckable && bestCr < 3.0) {
+        // Accessible button[role="switch"] wrappers often hold a painted child track element.
+        for (const child of el.children) {
+          const cRect = child.getBoundingClientRect();
+          if (cRect.width <= 0 || cRect.height <= 0) continue;
+          const cSurface = surfaceContrast(child, parentBg);
+          if (cSurface.cr > bestCr) bestCr = cSurface.cr;
+        }
+      }
+      if (isCheckable && bestCr < 3.0) {
         push({
           rule: 'check:control-contrast',
           severity: 'rough',

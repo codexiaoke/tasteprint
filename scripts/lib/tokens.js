@@ -42,7 +42,7 @@ export function generateTokens(baseline, input) {
   const { typography, borderWidth, formatVersion, easing } = baseline;
   const pressScale = baseline.pressScale?.[knobs.motion] ?? 1;
   const radius = Object.fromEntries(Object.entries(baseline.radius)
-    .map(([size, px]) => [size, Math.max(0, Math.round(px * knobs.radius))]));
+    .map(([size, px]) => [size, size === 'full' ? px : Math.max(0, Math.round(px * knobs.radius))]));
   return {
     meta: { formatVersion, knobs, adjustments },
     base: {

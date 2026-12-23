@@ -48,7 +48,7 @@ test('Tailwind v4 复用带前缀的 CSS，内联映射颜色、阴影、圆角�
     const namespace = role.startsWith('shadow-') ? '' : 'color-';
     assert.ok(theme.includes(`--${namespace}${role}: var(--my-app-${role});`));
   }
-  for (const [size, value] of Object.entries({ sm: 2, md: 3, lg: 4, xl: 6 })) {
+  for (const [size, value] of Object.entries({ sm: 2, md: 3, lg: 4, xl: 6, full: 9999 })) {
     assert.ok(theme.includes(`--my-app-radius-${size}: ${value}px;`));
     assert.ok(theme.includes(`--radius-${size}: var(--my-app-radius-${size});`));
   }

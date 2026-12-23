@@ -2,7 +2,7 @@
 
 设计判断的依据。先看真实入口、相邻页面和已有组件，再套用本文；用户要求、项目规范和已确认的方向与本文冲突时，以前者为准。
 
-- 数值是默认旋钮下的基准；旋钮调整后，以生成的 `--tp-*` 变量为准。
+- 数值是默认旋钮下的起步基准；`theme.css` 提供基础骨架，项目可按用户需求与参考在 `:root` / `[data-theme]` 中自由扩展或覆写语义变量，不受 6 个旋钮锁死。
 - 样式接入、动效、悬停、对齐和控件怎么实现，见[实现标准](../workflows/preview-page.md#4-实现标准)。
 - 带 `check:*` 编号的规则，核对方法见[检查编号一览](#检查编号一览)；没有编号的由你判断。
 
@@ -34,21 +34,21 @@
 
 ## 颜色与强调
 
-- 只引用主题变量，颜色和尺寸的字面量只出现在参数定义里。 `check:hardcoded-color` `check:hardcoded-px`
-- 应用背景用 `canvas`，次级区域用 `surface-subtle`，主要文字用 `text`，次要文字用 `text-muted`。 `check:color-role`
-- 一个强调色只标识主操作和当前选择，不用装饰性渐变和发光。成功、警告、错误用状态色，并配文字或图形。
+- 颜色集中定义在深浅成对的 CSS 变量里（可使用 `--tp-*` 底座变量，也可按产品气质自由扩展 `--app-*` 或覆写 `--tp-*`），组件样式通过 `var(...)` 消费；布局几何尺寸（网格轨道、容器宽度、响应式函数等）按画面比例自然书写。 `check:hardcoded-color` `check:hardcoded-px`
+- 应用背景、次级表面、主要文字与次要文字保持清晰层级与对比度。 `check:color-role`
+- 不堆砌喧宾夺主的炫技霓虹渐变；允许克制的表面微光过渡，以及「黑白高对比主操作 + 独立细节点缀色」的双角色配色方案。成功、警告、错误用状态色，并配文字或图形。
 - 文字与实际底色的对比度至少 4.5:1，大字 3:1；实色上的文字用对应的 `on-*` 变量，不默认写白色。 `check:text-contrast`
 - 靠轮廓才能认出的控件（复选框、单选、开关）和焦点环至少 3:1；未选中的轮廓用 `solid`，`border` 达不到。普通输入框允许用较浅的 `border`，但边界要看得见。 `check:control-contrast`
 
 ## 阴影与圆角
 
-- 静态内容不加阴影，阴影只用于菜单（`shadow-menu`）和弹窗（`shadow-dialog`）。 `check:static-shadow`
-- 小组件、控件、面板、弹窗依次用 4、6、8、12px，整套等比缩放。 `check:radius`
+- 列表行与普通内容块不堆砌重投影，阴影主要用于菜单（`shadow-menu`）和弹窗（`shadow-dialog`）；桌面底壳与圆角悬浮主画布之间允许极轻微的边界投影。 `check:static-shadow`
+- 圆角提供 `sm` / `md` / `lg` / `xl`（4 / 6 / 8 / 12px，随圆角旋钮缩放）与恒定胶囊 `full`（9999px），可按场景组合。 `check:radius`
 
 ## 排版
 
 - 用系统字体，显式回退到 PingFang SC 和 Microsoft YaHei，默认不加载网络字体。 `check:font-family`
-- 正文 14px，密集列表可用 13px；12px 只用于时间戳等非关键信息；标题 16、20、24px。 `check:font-size`
+- 正文 14px，密集列表可用 13px；12px 只用于时间戳等非关键信息；标题 16 / 20 / 24px，关键主指标或展示大字可用 `display`（36px，配 `tabular-nums`）。 `check:font-size`
 - 正文、操作、标题的字重依次为 400、500、600。 `check:font-weight`
 - 14px 正文行高：中文和中英混排 22px，纯英文 20px。 `check:line-height`
 - 含中文的文字不用负字距。 `check:cjk-negative-tracking`
@@ -100,8 +100,8 @@
 | `check:text-clipping` | 省略或限行截断，且没有全文提示 | 全文入口能否用键盘触发；关键文字是否不该截断 |
 | `check:overlap` | 互不包含的文字、控件相交，不含浮层 | 悬停才出现的操作、固定栏的遮挡 |
 | `check:horizontal-scroll` | 页面内容宽于窗口 | — |
-| `check:hardcoded-color` | 传入文件里的 `#hex`、`rgb/hsl/oklch` 及颜色关键词字面量 | — |
-| `check:hardcoded-px` | 传入文件里除 0、1px 外的 `px` / `rem` 尺寸字面量，焦点环 2px 除外 | 确有必要的布局尺寸可以保留 |
+| `check:hardcoded-color` | 组件样式规则里散落的 `#hex`、`rgb/hsl/oklch` 及颜色关键词字面量（`:root` / `[data-theme]` 里的自定义变量定义放行） | — |
+| `check:hardcoded-px` | 传入文件里脱离变量定义的常规 `px` / `rem` 尺寸字面量（变量定义、0/1px、焦点环 2px 及网格/容器几何放行） | 确有必要的局部尺寸可以保留 |
 | `check:text-contrast` | 当前状态下文字与合成底色的对比度 | 悬停、选中态，以及图片或渐变上的文字 |
 | `check:control-contrast` | 复选框、单选、开关低于 3:1；输入框边界低于 1.3:1 | 焦点环和表意图标 |
 | `check:font-family` | 中文文字缺少中文字体回退 | 是否加载了网络字体 |

@@ -76,6 +76,9 @@ button, input:not([type="checkbox"]), textarea {
   min-height: var(--tp-control-height);
   padding: var(--tp-control-padding-y) var(--tp-control-padding-x);
 }
+input:not([type="checkbox"]), textarea {
+  background: var(--tp-canvas);
+}
 button {
   display: inline-flex;
   align-items: center;

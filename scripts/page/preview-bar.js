@@ -43,9 +43,19 @@
   const reducedMotionQuery = typeof matchMedia === 'function'
     ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
-  function applyVars(vars) {
+  const appliedKeys = new Set();
+
+  function syncGroup(active, vars) {
     const root = document.documentElement.style;
-    for (const [k, v] of Object.entries(vars)) root.setProperty(k, v);
+    for (const [k, v] of Object.entries(vars || {})) {
+      if (active) {
+        root.setProperty(k, v);
+        appliedKeys.add(k);
+      } else if (appliedKeys.has(k)) {
+        root.removeProperty(k);
+        appliedKeys.delete(k);
+      }
+    }
   }
 
   function applyDataState(kind) {
@@ -62,14 +72,18 @@
 
   function apply() {
     document.documentElement.dataset.theme = state.mode;
-    applyVars(DATA.maps.density[state.density]);
-    applyVars(DATA.maps.radius[String(state.radius)]);
-    const motionVars = reducedMotionQuery && reducedMotionQuery.matches
+    // Only write inline --tp-* overrides when a knob diverges from initial (or reduced-motion forces none),
+    // so page-level :root / [data-theme] token extensions and surface overrides are never clobbered on load.
+    syncGroup(state.density !== DATA.initial.density, DATA.maps.density[state.density]);
+    syncGroup(String(state.radius) !== String(DATA.initial.radius), DATA.maps.radius[String(state.radius)]);
+    const reduced = Boolean(reducedMotionQuery && reducedMotionQuery.matches);
+    const motionVars = reduced
       ? (DATA.maps.motion.none || DATA.maps.motion[state.motion])
       : DATA.maps.motion[state.motion];
-    applyVars(motionVars);
+    syncGroup(reduced || state.motion !== DATA.initial.motion, motionVars);
+    const paletteChanged = state.neutral !== DATA.initial.neutral || state.contrast !== DATA.initial.contrast;
     const key = state.neutral + '|' + state.contrast + '|' + state.mode;
-    applyVars(DATA.maps.palette[key] || DATA.maps.palette[DATA.initial.neutral + '|' + DATA.initial.contrast + '|light']);
+    syncGroup(paletteChanged, DATA.maps.palette[key] || DATA.maps.palette[DATA.initial.neutral + '|' + DATA.initial.contrast + '|light']);
     applyDataState(state.dataState);
     saveState(state);
     render();

@@ -29,6 +29,11 @@ function stripComments(source, isHtml, isScript) {
   return out;
 }
 
+function stripCssCustomProps(css) {
+  // Preserve line count while ignoring single- and multi-line CSS custom property declarations (--token: ...;).
+  return css.replace(/(?<![\w-])--[\w-]+\s*:[^;{}]+;?/g, m => m.replace(/[^\n]/g, ' '));
+}
+
 function extractScriptStyleChunks(line) {
   const parts = [];
   for (const m of line.matchAll(/\bstyle\s*=\s*\{\{([^}]*)\}\}/g)) parts.push(m[1]);
@@ -59,7 +64,13 @@ export function scanSourceHardcoded(files) {
     const isScript = SCRIPT_FILE.test(file.path);
     const isMarkup = isHtml || /\.[jt]sx$/i.test(file.path);
     const cleaned = stripComments(file.content, isHtml, isScript);
-    const lines = cleaned.split('\n');
+    // Strip custom property declarations across full CSS / <style> blocks so multi-line :root extensions are cleanly supported.
+    const normalized = !isHtml && !isScript
+      ? stripCssCustomProps(cleaned)
+      : isHtml
+        ? cleaned.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (_, a, b, c) => a + stripCssCustomProps(b) + c)
+        : cleaned;
+    const lines = normalized.split('\n');
 
     let inStyle = !isHtml && !isScript;
     let htmlStyleText = '';
@@ -213,11 +224,11 @@ export function scanSourceHardcoded(files) {
         });
       }
 
-      // Allow 2px focus ring width/offset while keeping color scanning intact.
-      const pxTarget = scanTarget.replace(
-        /\boutline(?:-(?:width|offset))?\s*:[^;{}]*?\b2px\b/gi,
-        m => m.replace(/\b2px\b/gi, '')
-      );
+      // Allow 2px focus ring width/offset and structural layout geometry (grid tracks, clamp/minmax, max-width).
+      const pxTarget = scanTarget
+        .replace(/\boutline(?:-(?:width|offset))?\s*:[^;{}]*?\b2px\b/gi, m => m.replace(/\b2px\b/gi, ''))
+        .replace(/\b(?:grid-template-(?:columns|rows)|max-width)\s*:[^;{}]+;?/gi, '')
+        .replace(/\b(?:minmax|clamp)\s*\([^)]*\)/gi, '');
 
       const pxMatches = [
         ...[...pxTarget.matchAll(PX_LITERAL)]

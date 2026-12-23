@@ -53,29 +53,34 @@ node "$SKILL_DIR/scripts/preview-bar.mjs" --input .tasteprint/knobs.json --prefi
 - 每个页面在 `<head>` 引入 `theme.css`，在 `</body>` 前引入 `<script src="preview-bar.js"></script>`。
 - 调参条默认在右下角，可挪到左下角。页面右下角有主要操作时，留出底部余量。
 
-## 3. 定布局
+## 3. 定布局与视觉发挥
 
-动手前按[设计方向模板](../templates/docs/direction.md)想清首屏内容和 3～5 条关键假设，出页后补写 `.tasteprint/direction.md`。需要现成招数时检索技巧库：
+动手前按[设计方向模板](../templates/docs/direction.md)想清首屏内容、视觉扩展配方和 3～5 条关键假设，出页后补写 `.tasteprint/direction.md`。需要现成招数时检索技巧库：
 
 ```sh
 node "$SKILL_DIR/scripts/techniques.mjs" search --query "<页面类型或问题>" [--device desktop|web|mobile|all]
 ```
 
-- 动手写代码前，先读 `"$SKILL_DIR/baseline/samples/base.css"` 和 `"$SKILL_DIR/baseline/samples/controls.js"`，按需复用其中的右侧滑出检视抽屉（`dialog.drawer`）、锚定下拉（`selectControl`）、锚定日历（`dateControl`）、滑动分段（`segmentedControl`）、轻提示与撤销（`showToast`）、行内校验（`bindFormValidation`）和列表项过渡（`animateInsert` / `animateRemove`），不要从零手搓简陋替代品。
-- 层级、分组、密度、排版和图标按[组合规则](../baseline/principles.md)。
+- **彻底摆脱示范页套路，围绕当前产品与参考独立设计视觉外壳**：不要照搬 `baseline/samples/base.css` 的平淡灰白侧栏表格式布局，也不要把默认 6 个旋钮当成审美天花板。根据产品定位与参考气质，大胆选用最贴合的界面结构——例如整屏桌面应用壳（深/浅底壳托起圆角悬浮主画布）、首屏产品专属可视化锚点（如 14 天时间轴、趋势轨、月历网格、分栏工作台）、紧凑有张力的数字大字阶、胶囊筛选条等。
+- **自定义控件参考**：需要自绘锚定下拉、锚定日历、滑动分段、轻提示撤销、行内校验的键盘与 ARIA 参考写法时，可按需查阅 `"$SKILL_DIR/baseline/samples/controls.js"`，视觉外观完全按本产品主题定制，不要硬套示范页的灰框外观。
+- 层次、对齐、可读性与克制原则按[组合规则](../baseline/principles.md)。
 - 用真实业务文案，不用“示例标题”或 Lorem ipsum。
 - 默认用纯 HTML/CSS/JS，双击即开，保持代码清晰可读，不要压缩成单行 CSS 凑合写。项目已装或用户指定了组件库时，不设计该库做不到的样式。
-- **样板自查**：把文案换成另一个产品，页面仍然成立，就说明布局没有围绕本产品的高频任务，重排。有参考时，确认用户点名喜欢的特征在首屏看得到。
+- **样板自查**：把文案换成另一个产品，页面仍然成立，就说明布局没有围绕本产品的高频任务，重排。有参考时，确认用户点名喜欢的特征与表面质感在首屏一眼看得到。
 
 ## 4. 实现标准
 
-本节是样式接入、动效、悬停、对齐和控件实现的唯一定义，试用页与交付物都遵守；交付时把 `--tp-` 换成项目前缀。
+本节定义开放变量接入、动效、悬停、对齐与零原生控件标准，试用页与交付物都遵守；交付时把 `--tp-` 换成项目前缀。
 
-### 4.1 底色、变量与浏览器表面
+### 4.1 开放式变量底座与浏览器表面
 
-- `html, body` 显式设置 `background: var(--tp-canvas); color: var(--tp-text);`，否则深色模式会漏出浏览器的白色底。
-- 颜色、字号、圆角、间距、控件高度、动效时长与缓动只引用主题变量，不写 `#hex`、颜色关键词（如 `white`、`black`）以及 `px` / `rem` 字面量（`0`、`1px` 边框和 `2px` 焦点环除外）。
-- 用主题变量统一浏览器默认表面：`::selection`（`--tp-accent-fill-active` / `--tp-accent-text-strong`）、`input, textarea` 的 `caret-color: var(--tp-accent-solid)`、柔和细滚动条（`scrollbar-width: thin; scrollbar-color: var(--tp-border) transparent`）与数值 `font-variant-numeric: tabular-nums`。
+- **`theme.css` 是起步底座，不是铁笼**：你可以在页面 `<style>` 的 `:root`、`:root[data-theme="dark"]`、`:root[data-theme="light"]` 里**自由扩展项目语义变量或覆写 `--tp-*` 默认值**，按产品与参考调出真正到位的质感：
+  - 例如多级表面（底壳 `--app-base`、主画布 `--app-bg`、顶部微光 `--app-top`、弹层 `--app-raised` / `--app-popup`）、发丝半透明边（`--app-fine` / `--app-border` / `--app-edge`）、黑白高对比主按钮（`--app-primary` / `--app-inverse`）叠加独立细节点缀色（如青/琥珀信号色）、展示级大字号、胶囊圆角等。
+  - `preview-bar.js` 只在用户手动切换调参项时才写入对应维度覆盖，不会在首屏或切换深浅色时冲掉你定义的 `:root` / `[data-theme]` 变量。
+- **集中定义、语义消费**：自定义颜色（含多行阴影、微光渐变、半透明边框）一律收进深浅成对的 CSS 变量定义中，组件样式通过 `var(...)` 消费，不在各处组件规则里散落裸写 `#hex` 或颜色关键词（如 `white`、`black`）。
+- **布局尺寸自然书写**：网格轨道（`grid-template-columns`）、容器宽度（`max-width`）、响应式函数（`clamp()` / `minmax()`）和侧栏/顶栏/图表几何尺寸按画面比例自由书写（也可收进 `--sidebar-w` 等布局变量），不必用 `calc(4 * var(--tp-space-12))` 硬凑；常规组件内外边距与圆角仍优先保持阶梯一致。
+- `html, body` 显式设置深浅一致的画布底色与主文字色，防止深色模式边缘或滚底露白。
+- 统一浏览器默认表面：`::selection`、`input, textarea` 的 `caret-color`、柔和细滚动条（`scrollbar-width: thin`）与数值 `font-variant-numeric: tabular-nums`。
 
 ### 4.2 动效与按压手感
 
@@ -118,7 +123,7 @@ node "$SKILL_DIR/scripts/techniques.mjs" search --query "<页面类型或问题>
 
 **同样禁止退化**：不能为了避开上述控件，让用户在普通文本框里手敲 `YYYY-MM-DD` 或选项名。必须做成能点选的控件：
 
-- **编辑与详情入口**：优先采用右侧滑出检视抽屉（`dialog.drawer`）或行内展开编辑，保留列表上下文；居中模态只用于需要阻断的新建或危险确认。
+- **编辑与详情入口**：根据产品节奏和参考气质选择右侧滑出检视抽屉（`dialog.drawer`）、紧凑居中表单弹窗或行内展开编辑；无论哪种形态，输入框采用清晰画布底色（不要用看起来像禁用的灰底），且内部下拉/日期控件都必须用锚定 `popover` 浮层，绝不叠第二个模态 `<dialog>`。
 - **下拉**：触发按钮加紧贴正下方左对齐的锚定自绘浮层（`popover`，`top: anchor(bottom); left: anchor(left)`）；方向键移动、Enter 选中、Esc 关闭。
 - **日期、时间**：触发按钮加紧贴正下方左对齐的锚定自绘日历浮层（`popover`，底部放不下时再垂直翻到上方），绝不能脱离触发器飘到弹窗外侧半空，也禁止用第二个居中模态 `<dialog>` 叠层；能切换月份，标出今天和已选值，方向键可移动。可以额外支持键入，但不能只有键入。
 - **文件**：自绘按钮触发隐藏的原生输入，并显示已选文件名。
