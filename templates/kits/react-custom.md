@@ -43,6 +43,14 @@
 - **自己写**：用 `<dialog>`、`popover` 等原生能力，补齐键盘、锚定与焦点返回，不加依赖；
 - **装无样式底层**（如 Radix Primitives、Floating UI）：先列出包名，用户同意后再安装。
 
+### 通用组件防坑底线（交付前逐项核对）
+
+- **焦点环对比度与组合输入框**：所有焦点环统一消费深浅两套均满足 `>= 3:1` 对比度的 `--<前缀>-focus-ring`，禁止直接用低对比 `--<前缀>-accent-solid` 顶替；复合搜索/输入组件内层子按钮（如「清空」）的 `:focus-visible` 改用柔和底色高亮，不与外层 `:focus-within` 叠加第二圈外框。
+- **输入框/搜索框不硬编码 `autoFocus`**：`SearchField`、`Composer` 等输入组件禁止写死 `autoFocus`（否则被常驻侧栏或示例页复用时会抢焦点），一律暴露可选 `autoFocus?: boolean` 和 `inputRef`；父页面通过 `ref` 聚焦，禁止用 `querySelector` 反查组件内部类名。
+- **轻提示条（`Toast`）不留空气泡、不遮内容、带动作位**：退出淡出期间在组件内部缓存最后一条非空文案，绝不先清空文字再淡出成空壳；定位避开顶栏下方首条正文（推荐底部居中或右下角）；支持可选 `actionLabel` / `onAction` 用于「撤销」等即时回退。
+- **下拉菜单（`DropdownMenu` / `Select`）**：触发器无论是否 `iconOnly`，可访问名称都应包含字段上下文（如 `aria-label="项目：客户运营"`）；`options` 支持 `{ value, label, disabled? }` 对象数组；定位用 JS 视口坐标测算并按剩余空间自动上下翻转（不单靠无降级的 CSS `anchor()`），打开新菜单立即关闭旧菜单避免切换鬼影。
+- **窄窗侧栏抽屉与运行时安全**：窄屏展开的浮层侧栏必须带半透明遮罩层（scrim）、`<aside aria-label="...">` 和独立关闭入口，禁止把点击关闭直接挂在非交互 `<main>` 元素上；禁止在模块顶层直接调用 `window.matchMedia` 等浏览器全局 API（改放 `useEffect` 或带 `typeof window !== 'undefined'` 守卫的初始化函数，确保 SSR 与单测不崩溃）。
+
 ---
 
 ## 模式一：放进已有项目（`adopt-existing`）

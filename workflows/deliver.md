@@ -58,17 +58,20 @@ node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format des
 node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format <json|dtcg> --no-overwrite --output <参数文件路径>
 ```
 
-**承接试用页视觉扩展（不丢质感）**：若试用页在 `theme.css` 之上定义了项目专属的深浅色变量（如多级底壳/画布表面、发丝半透明边、黑白主按钮配信号点缀色、自定义阴影或专用字号），把它们统一换成 `--<前缀>-*` 前缀写入同目录的 `overrides.css`（在样式入口紧随 `theme.css` 引入，确保今后重跑 `tokens.mjs` 不会覆盖扩展层），并把这组扩展变量与表面配方补写进 `DESIGN.md` 和项目专属 `SKILL.md`。
+**承接试用页视觉扩展（不丢质感，且保持单一真源）**：
+- 若试用页在 `theme.css` 之上定义了项目专属的深浅色变量（如多级底壳/画布表面、发丝半透明边、黑白主按钮配信号点缀色、自定义阴影或专用字号），把它们统一换成 `--<前缀>-*` 前缀写入同目录的 `overrides.css`（在样式入口紧随 `theme.css` 引入，确保今后重跑 `tokens.mjs` 不会覆盖扩展层）。
+- **同步 `DESIGN.md` 单一真源**：如果 `overrides.css` 改写了画布、主文字、主操作或焦点环色值，必须在 `DESIGN.md` 中明确以「当前生效色表」为准（更新或注明被覆写的项目生效值），绝不能在 `DESIGN.md` 里同时出现两张自相矛盾的颜色表。
+- **检查焦点色与死变量**：确保 `--<前缀>-focus-ring` 被真实消费且深浅模式均满足 `>= 3:1` 对比度；`overrides.css` 只保留实际用到的扩展变量，不堆砌无引用的死变量。
 
-再按工程模板写组件，遵守[实现标准](preview-page.md#4-实现标准)。
+再按工程模板写组件，遵守[实现标准](preview-page.md#4-实现标准)与组件防坑底线。
 
 ## 4. 项目专属 UI 技能
 
 用户在第 1 节同意后，按[项目专属技能模板](../templates/docs/project-ui-skill.md)在 `<技能目录>/<项目>-ui/`（单独组件库放在 `skills/<库名>-ui/`）生成完整技能包：
-- `SKILL.md`：场景路由表、公开组件用法与验收标准；
-- `assets/`：1～3 份真实可编译的页面/工作区组合示例（仅纯设计指导时省略）；
+- `SKILL.md`：场景路由表、带完整 `--<前缀>-*` 前缀的主题与布局说明、全部公开组件 Props/变体表、最小新页面骨架、禁止事项与验收标准；
+- `assets/`：1～3 份**真正自包含可编译**的页面/工作区组合示例（完整 import 所需样式与组件、含 Toast 清理计时、不依赖未引入的业务样式文件、不触发硬编码 `autoFocus`；仅纯设计指导时省略）；
 - `references/`：把确认过的深浅色验收截图 PNG 复制进去，供后续 AI 直观对齐视觉基准；
-- 经用户同意后，在根部 `AGENTS.md` 补充一行指引（已有 `AGENTS.md` 时只追加不覆盖）。
+- 经用户同意后，在根部 `AGENTS.md` 写入清晰的项目指引（含 `typecheck` / `build` 命令、目录职责边界、`theme.css` 不手改约定及专属技能路径；已有 `AGENTS.md` 时只追加不覆盖）。
 
 ## 5. 验收并汇报
 

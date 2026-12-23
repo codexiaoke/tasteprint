@@ -18,6 +18,9 @@
 填写要求：
 
 - 替换全部 `{...}` 占位，删掉与本项目无关的行。`name` 与目录名一致，只用小写字母、数字和连字符。
+- 所有 CSS 变量必须写全 `--{prefix}-*` 前缀（禁止省略前缀写缩写）；数值优先引用 token 名而非裸像素。
+- `assets/` 里的组合示例必须自包含：显式 import 它用到的所有样式（不暗中依赖未引入的业务 CSS）、包含完整的 Toast 清理计时与键盘关闭逻辑、不触发抢焦点的 `autoFocus`，且纳入类型检查。
+- 根部 `AGENTS.md`（用户同意后写入）至少写清 4 件事：验证命令（`typecheck` / `build`）、目录职责（`theme` / `ui` / `features`）、不手改自动生成的 `theme.css`、以及修改 UI 前先读本专属技能。
 - 导入语句和示例取自真实交付的代码；**只要设计指导**且无代码组件时，删掉 `assets/` 与第 2 节，保留 `references/` 截图供视觉对齐。
 - 不引用 Tasteprint 的文件路径、脚本或 `--tp-*` 变量。
 
@@ -49,25 +52,36 @@ description: 在 {项目名称} 中新增页面、修改界面、组合组件或
 
 优先从公开根入口 `{@/ui 或 包名}` 导入并复用现有组件；不另造同类轮子，也不跨目录深引组件内部文件。需要查详细 Props、状态归属和键盘行为时，直接读该组件目录下的 `README.md`。
 
-| 能力 | 公开导入 | 最小用法 |
-|---|---|---|
-| {主次按钮} | `{import { Button } from '@/ui'}` | `{<Button variant="primary">保存</Button>}` |
-| {自绘下拉 / 日期} | `{import { Select, DatePicker } from '@/ui'}` | `{<Select value={v} onChange={setV} options={opts} />}` |
-| {表单与输入} | `{import { Field, Input } from '@/ui'}` | `{<Field label="名称"><Input /></Field>}` |
+| 能力 | 公开导入 | 关键 Props / 变体 | 最小用法 |
+|---|---|---|---|
+| {主次按钮} | `{import { Button } from '@/ui'}` | `{variant: primary \| secondary \| ghost \| icon \| danger}` | `{<Button variant="primary">保存</Button>}` |
+| {自绘下拉 / 日期} | `{import { DropdownMenu, DatePicker } from '@/ui'}` | `{label, value, options, onChange}` | `{<DropdownMenu label="项目" value={v} options={opts} onChange={setV} />}` |
+| {搜索与输入} | `{import { SearchField, Composer } from '@/ui'}` | `{value, onChange, inputRef?, autoFocus?}` | `{<SearchField value={q} onChange={setQ} inputRef={ref} />}` |
 
+### 最小新页面骨架
+
+新增业务页面时，直接从下面骨架起步（只消费公开组件与 `--{prefix}-*` 变量，不在业务层新建全局散装类）：
+
+```tsx
+// 放入真实可运行的新页面最小骨架（含 AppShell / 顶栏 / 主区 / Toast 清理计时）
+```
+
+- **布局类归属**：明确列出哪些类属于组件库内部、哪些属于工作区特性层（以及所在 CSS 文件），禁止新页面跨层暗中依赖别的特性页样式。
 - **状态归属**：表单草稿、筛选条件、选中记录和提交动作由业务页面持有，UI 组件保持受控、不含业务请求。
 - **主次与层次**：同一任务区最多一个实色主按钮；{写清本项目表面分层方式，例如：外层底壳托起圆角主画布，列表用 1px 细分隔线，不卡片套卡片}。
 - **对齐与数值**：Tab、表头、行首文字左边线对齐；数值列右对齐并设 `tabular-nums`；含中文的文本不用负字距。
 - **动效与按压**：状态变化用 `var(--{prefix}-duration-state) var(--{prefix}-ease-standard)`，按钮按压带 `:active` 与 `var(--{prefix}-press-scale)`；弹窗、抽屉与浮层用 `var(--{prefix}-duration-overlay)` 配 `ease-enter` / `ease-exit`；遵从 `prefers-reduced-motion: reduce`。
-- **悬停与焦点**：悬停底色只给有底色或描边的按钮，不给下划线 Tab 和纯图标按钮加灰方块；焦点环清晰可见；弹窗/抽屉打开移入焦点、关闭回到触发按钮。
+- **悬停与焦点**：悬停底色只给有底色或描边的按钮，不给下划线 Tab 和纯图标按钮加灰方块；焦点环统一使用 `var(--{prefix}-focus-ring)`（深浅模式均 `>= 3:1`），复合输入框内部子按钮聚焦改用底色高亮不画第二圈外框；弹窗/抽屉打开移入焦点、关闭回到触发按钮。
 
-## 3. 禁止事项
+## 3. 禁止事项（反例清单）
 
 - 未经用户同意不引入新的组件库或网络字体。
-- 禁止在组件规则里散落硬编码颜色（需先在主题层深浅成对定义为 `--{prefix}-*`）。
+- 禁止在组件规则里散落硬编码颜色（需先在 `overrides.css` 深浅成对定义为 `--{prefix}-*`），禁止手改自动生成的 `theme.css`。
+- 禁止在组件外新增裸全局类或跨层依赖别的 `features/*` 私有类名；禁止用 `querySelector` 反查组件内部 DOM。
+- 禁止在可复用输入组件内写死 `autoFocus`，禁止在模块顶层直接调用 `window.matchMedia`。
 - 禁止使用浏览器原生 `<select>`、`<datalist>`、`<input type="date|time|color|file|number">`、未重画外观的复选/单选/滑块/进度条、原生校验气泡（表单必须 `novalidate` 并行内报错）以及按钮原生 `title` 提示。
-- 禁止用 emoji 或单字方块当图标；纯图标按钮必须有描述动作的 `aria-label`。
-- 禁止漏掉空状态、出错状态和超长标题断行处理。
+- 禁止用 emoji 或单字方块当图标；纯图标按钮与下拉触发器必须有清晰描述字段/动作的 `aria-label`。
+- 禁止漏掉空状态、出错状态、审批/删除撤销与超长标题断行截断处理。
 
 ## 4. 改完验收
 

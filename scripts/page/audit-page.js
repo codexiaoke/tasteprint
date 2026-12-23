@@ -371,29 +371,28 @@
         }
       }
     }
-    // Nested double focus ring check on active composite input wrappers (e.g. search box).
+    // Nested double focus ring & active focus-ring contrast check on active element (evaluated after stylesheet scan).
     const activeEl = document.activeElement;
-    if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA') &&
+    if (activeEl && activeEl !== document.body && activeEl !== document.documentElement &&
       !activeEl.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')) {
       const aCs = style(activeEl);
       const aHasOutline = aCs.outlineStyle !== 'none' && (parseFloat(aCs.outlineWidth) || 0) >= 1;
-      const wrap = activeEl.parentElement;
-      if (aHasOutline && wrap && wrap !== document.body && wrap !== document.documentElement) {
-        const ar = activeEl.getBoundingClientRect();
-        const wr = wrap.getBoundingClientRect();
-        const wCs = style(wrap);
-        const isTightWrap = wr.height > 0 && wr.height <= ar.height + 24;
-        const wHasFocusVisual = (wCs.outlineStyle !== 'none' && (parseFloat(wCs.outlineWidth) || 0) >= 1) ||
-          (wCs.boxShadow && wCs.boxShadow !== 'none');
-        if (isTightWrap && wHasFocusVisual) {
-          push({
-            rule: 'check:visible-focus',
-            severity: 'rough',
-            selector: `${selectorOf(wrap)} > ${selectorOf(activeEl)}`,
-            message: '组合输入框内外两层同时绘制了焦点环（套娃焦点框）',
-            fix: '焦点环只画在外层 :focus-within 上，内层裸输入框设 outline: none',
-            box: boxOf(wr)
-          });
+      if (aHasOutline) {
+        const aParentBg = background(activeEl.parentElement || activeEl);
+        const aRingCol = over(rgba(aCs.outlineColor), aParentBg);
+        const aRingAlpha = rgba(aCs.outlineColor)[3];
+        if (aRingAlpha >= 0.5) {
+          const ringCr = contrast(aRingCol, aParentBg);
+          if (ringCr < 2.95) {
+            push({
+              rule: 'check:control-contrast',
+              severity: 'rough',
+              selector: selectorOf(activeEl),
+              message: `当前焦点环颜色 ${hex(aRingCol)} 与背景 ${hex(aParentBg)} 对比度仅 ${round(ringCr)}:1（至少 3:1）`,
+              fix: '改用深浅两套均满足 3:1 对比度的焦点环变量（如 var(--<前缀>-focus-ring)），不要直接拿低对比强调色当焦点环',
+              box: boxOf(activeEl.getBoundingClientRect())
+            });
+          }
         }
       }
     }
@@ -715,11 +714,58 @@
   let hasActiveRule = false;
   const focusWithinHosts = new Set();
   const focusCheckQueue = [];
+  const checkedFocusColors = new Set();
+  const rootStyle = style(document.documentElement);
+  const canvasBg = document.body ? background(document.body) : rootBackground();
+  function extractColorToken(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    const varMatch = /var\(\s*--[\w-]+\s*(?:,\s*[^)]+)?\)/.exec(raw);
+    if (varMatch) return varMatch[0];
+    const fnMatch = /(?:rgba?|hsla?|oklch)\([^)]+\)/i.exec(raw);
+    if (fnMatch) return fnMatch[0];
+    const hexMatch = /#[0-9a-f]{3,8}\b/i.exec(raw);
+    if (hexMatch) return hexMatch[0];
+    return raw.trim();
+  }
+  function resolveCssColorExpr(raw) {
+    const token = extractColorToken(raw);
+    if (!token) return null;
+    let expr = token;
+    for (let depth = 0; depth < 4; depth++) {
+      const m = /^var\(\s*(--[\w-]+)\s*(?:,\s*([^)]+))?\)$/.exec(expr);
+      if (!m) break;
+      const resolved = (rootStyle.getPropertyValue(m[1]) || '').trim();
+      expr = resolved || (m[2] || '').trim();
+    }
+    if (!expr || /^(?:none|auto|solid|dashed|dotted|double|\d|\.)/i.test(expr) ||
+      /currentcolor|transparent|inherit|initial|unset|invert/i.test(expr)) return null;
+    const c = rgba(expr);
+    return c[3] >= 0.5 ? c : null;
+  }
   function hasVisibleFocusStyle(st) {
     const hasOutline = Boolean(st.outline && st.outline !== 'none' && st.outline !== '0' && st.outline !== '0px' && st.outlineStyle !== 'none');
     const hasShadow = Boolean(st.boxShadow && st.boxShadow !== 'none');
-    const hasBorder = Boolean(st.borderColor);
+    const hasBorder = Boolean(st.borderColor || (st.border && st.border !== 'none'));
     return hasOutline || hasShadow || hasBorder;
+  }
+  function checkFocusColor(rawColor, selector) {
+    const col = resolveCssColorExpr(rawColor);
+    if (!col) return;
+    const comp = over(col, canvasBg);
+    const key = hex(comp);
+    if (checkedFocusColors.has(key)) return;
+    const cr = contrast(comp, canvasBg);
+    if (cr < 2.95) {
+      checkedFocusColors.add(key);
+      push({
+        rule: 'check:control-contrast',
+        severity: 'rough',
+        selector,
+        message: `焦点环颜色 ${key} 与当前画布 ${hex(canvasBg)} 对比度仅 ${round(cr)}:1（至少 3:1）`,
+        fix: '焦点环统一使用深浅两套均满足 3:1 对比度的焦点变量（var(--<前缀>-focus-ring)），不要拿低对比强调色替代',
+        box: null
+      });
+    }
   }
   function scanRuleList(rules) {
     for (const rule of rules) {
@@ -732,6 +778,8 @@
           const fw = /^(.+?):focus-within\b/.exec(trimmed);
           if (fw && hasVisibleFocusStyle(rule.style)) {
             focusWithinHosts.add(fw[1].trim());
+            const fwColor = rule.style.outlineColor || rule.style.outline || rule.style.borderColor || rule.style.border;
+            if (fwColor) checkFocusColor(fwColor, trimmed);
           }
           if (/:focus(?:-visible)?\b/.test(trimmed)) {
             const st = rule.style;
@@ -739,6 +787,9 @@
             const hasReplacement = Boolean(st.boxShadow && st.boxShadow !== 'none') || Boolean(st.borderColor);
             if (noOutline && !hasReplacement) {
               focusCheckQueue.push({ selText: trimmed });
+            } else if (!noOutline) {
+              const rawColor = st.outlineColor || st.outline;
+              if (rawColor) checkFocusColor(rawColor, trimmed);
             }
           }
         }
@@ -755,7 +806,7 @@
     }
   } catch {}
   for (const { selText } of focusCheckQueue) {
-    // Allow inner inputs inside a composite wrapper (e.g. `.search input:focus`) to hide native outline
+    // Allow inner inputs/buttons inside a composite wrapper (e.g. `.search input:focus`) to hide native outline
     // when the parent wrapper explicitly paints a visible `:focus-within` focus ring.
     const delegatedToWrapper = [...focusWithinHosts].some(host =>
       selText.startsWith(host + ' ') || selText.startsWith(host + '>') || selText.startsWith(host + ' >')
@@ -769,6 +820,41 @@
       fix: '保留可见焦点环，建议使用 outline: 2px solid var(--tp-focus-ring)',
       box: null
     });
+  }
+  // Runtime nested double focus ring check on active child inside a tight :focus-within composite input wrapper.
+  if (document.body) {
+    const activeEl = document.activeElement;
+    const isCompositeChild = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' ||
+      activeEl.tagName === 'BUTTON' || activeEl.getAttribute('role') === 'button');
+    if (isCompositeChild && !activeEl.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')) {
+      const aCs = style(activeEl);
+      const aHasOutline = aCs.outlineStyle !== 'none' && (parseFloat(aCs.outlineWidth) || 0) >= 1;
+      const wrap = activeEl.parentElement;
+      if (aHasOutline && wrap && wrap !== document.body && wrap !== document.documentElement) {
+        const ar = activeEl.getBoundingClientRect();
+        const wr = wrap.getBoundingClientRect();
+        const wCs = style(wrap);
+        const isTightWrap = wr.height > 0 && wr.height <= ar.height + 24 &&
+          Boolean(wrap.querySelector('input, textarea'));
+        let wrapMatchesFw = false;
+        for (const host of focusWithinHosts) {
+          try { if (wrap.matches(host)) { wrapMatchesFw = true; break; } } catch {}
+        }
+        const wHasFocusVisual = wrapMatchesFw ||
+          (wCs.outlineStyle !== 'none' && (parseFloat(wCs.outlineWidth) || 0) >= 1) ||
+          (wCs.boxShadow && wCs.boxShadow !== 'none');
+        if (isTightWrap && wHasFocusVisual) {
+          push({
+            rule: 'check:visible-focus',
+            severity: 'rough',
+            selector: `${selectorOf(wrap)} > ${selectorOf(activeEl)}`,
+            message: '组合输入框内外两层同时绘制了焦点环（套娃焦点框）',
+            fix: '焦点环统一画在外层 :focus-within 上；内层输入框设 outline: none，内部子按钮（如清空）聚焦改用柔和底色高亮而非第二圈外框',
+            box: boxOf(wr)
+          });
+        }
+      }
+    }
   }
   const enabledButtons = document.body
     ? [...document.body.querySelectorAll('button:not(:disabled), [role="button"]:not([aria-disabled="true"])')]
