@@ -61,11 +61,11 @@ node "$SKILL_DIR/scripts/preview-bar.mjs" --input .tasteprint/knobs.json --prefi
 node "$SKILL_DIR/scripts/techniques.mjs" search --query "<页面类型或问题>" [--device desktop|web|mobile|all]
 ```
 
-- 动手写代码前，先读[大厂设计工艺参考](../baseline/craft-playbook.md)、`"$SKILL_DIR/baseline/samples/base.css"` 和 `"$SKILL_DIR/baseline/samples/controls.js"`，直接复用或改造其中的右侧滑出检视抽屉（`dialog.drawer`）、锚定下拉（`selectControl`）、锚定日历（`dateControl`）、滑动分段（`segmentedControl`）、轻提示与撤销（`showToast`）、行内校验（`bindFormValidation`）和列表项过渡（`animateInsert` / `animateRemove`），不要在单文件里从零手搓简化替代品。
-- 层级、分组、密度、排版和图标按[组合规则](../baseline/principles.md)，质感、直接操作与反套路按[大厂设计工艺参考](../baseline/craft-playbook.md)。
+- 动手写代码前，先读 `"$SKILL_DIR/baseline/samples/base.css"` 和 `"$SKILL_DIR/baseline/samples/controls.js"`，按需复用其中的右侧滑出检视抽屉（`dialog.drawer`）、锚定下拉（`selectControl`）、锚定日历（`dateControl`）、滑动分段（`segmentedControl`）、轻提示与撤销（`showToast`）、行内校验（`bindFormValidation`）和列表项过渡（`animateInsert` / `animateRemove`），不要从零手搓简陋替代品。
+- 层级、分组、密度、排版和图标按[组合规则](../baseline/principles.md)。
 - 用真实业务文案，不用“示例标题”或 Lorem ipsum。
 - 默认用纯 HTML/CSS/JS，双击即开，保持代码清晰可读，不要压缩成单行 CSS 凑合写。项目已装或用户指定了组件库时，不设计该库做不到的样式。
-- **样板自查**：把文案换成另一个产品，页面仍然成立，或仍是“顶部大统计卡 + 后台表格 + 居中表单弹窗”默认套路，就重排。有参考时，确认用户点名喜欢的特征在首屏看得到。
+- **样板自查**：把文案换成另一个产品，页面仍然成立，就说明布局没有围绕本产品的高频任务，重排。有参考时，确认用户点名喜欢的特征在首屏看得到。
 
 ## 4. 实现标准
 

@@ -83,20 +83,4 @@ test('techniques.mjs CLI 写入 techniques.jsonl、techniques.md 与 reuse.md �
   const found = spawnSync(process.execPath, [cli, 'search', '--query', '侧栏', '--home', home], { encoding: 'utf8' });
   assert.equal(found.status, 0, found.stderr);
   assert.equal(JSON.parse(found.stdout)[0].id, 'T01');
-
-  // Empty home still gets built-in big-tech seed techniques on search, and list --all includes them.
-  const emptyHome = join(dir, 'empty-home');
-  const seedHit = spawnSync(process.execPath, [cli, 'search', '--query', '订阅 抽屉 日历', '--home', emptyHome], { encoding: 'utf8' });
-  assert.equal(seedHit.status, 0, seedHit.stderr);
-  const seedResults = JSON.parse(seedHit.stdout);
-  assert.ok(seedResults.length >= 3);
-  assert.ok(seedResults.every(item => item.builtin === true && /^B\d+$/.test(item.id)));
-
-  const noBuiltin = spawnSync(process.execPath, [cli, 'search', '--query', '订阅', '--no-builtin', '--home', emptyHome], { encoding: 'utf8' });
-  assert.equal(noBuiltin.status, 0, noBuiltin.stderr);
-  assert.deepEqual(JSON.parse(noBuiltin.stdout), []);
-
-  const listAll = spawnSync(process.execPath, [cli, 'list', '--all', '--home', emptyHome], { encoding: 'utf8' });
-  assert.equal(listAll.status, 0, listAll.stderr);
-  assert.ok(JSON.parse(listAll.stdout).length >= 15);
 });
