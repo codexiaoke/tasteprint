@@ -343,6 +343,7 @@ header .actions { margin-left: auto; gap: var(--tp-space-4); }
   font-weight: var(--tp-font-weight-body);
 }
 .menu:popover-open { display: grid; }
+.menu[data-placement="top"] { top: auto; bottom: anchor(top); }
 .menu:not(:popover-open) { opacity: 0; pointer-events: none; }
 .menu :focus-visible { outline-offset: calc(-2 * var(--tp-border-width)); }
 [role="option"] {
@@ -358,21 +359,37 @@ header .actions { margin-left: auto; gap: var(--tp-space-4); }
 [role="option"].active { outline: calc(2 * var(--tp-border-width)) solid var(--tp-focus-ring); }
 [role="option"] .check { margin-left: auto; }
 [role="option"][aria-selected="false"] .check { display: none; }
-[role="option"][aria-selected="true"], .calendar [aria-selected="true"] button {
+[role="option"][aria-selected="true"] {
   background: var(--tp-accent-fill-active);
   color: var(--tp-accent-text);
   border-radius: var(--tp-radius-md);
 }
+.calendar [aria-selected="true"] button {
+  background: var(--tp-accent-solid);
+  color: var(--tp-on-accent);
+  border-color: transparent;
+  border-radius: var(--tp-radius-md);
+}
 .calendar {
   text-align: center;
-  width: anchor-size(width);
+  width: max-content;
   min-width: calc(7 * var(--tp-control-height) + var(--tp-space-5));
-  max-width: calc(7 * var(--tp-space-12));
+  max-width: calc(7 * var(--tp-control-height-lg) + var(--tp-space-6));
 }
 .calendar table { border-spacing: 0; table-layout: fixed; width: 100%; }
 .calendar td, .calendar th { padding: 0; height: var(--tp-control-height); }
 .calendar th { color: var(--tp-text-muted); font-weight: var(--tp-font-weight-body); }
-.calendar td button { padding: 0; width: var(--tp-control-height); font-variant-numeric: tabular-nums; }
+.calendar td button {
+  padding: 0;
+  width: var(--tp-control-height);
+  height: var(--tp-control-height);
+  border: var(--tp-border-width) solid transparent;
+  font-variant-numeric: tabular-nums;
+}
+.calendar td:not([aria-selected="true"]) button[aria-current="date"] {
+  color: var(--tp-accent-text);
+  border-color: var(--tp-accent-solid);
+}
 .calendar td:not([aria-selected="true"]) button:enabled:hover { background: var(--tp-fill-hover); }
 .calendar td:not([aria-selected="true"]) button:enabled:active { background: var(--tp-fill-active); }
 .clear-date { justify-self: start; color: var(--tp-text-muted); }

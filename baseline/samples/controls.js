@@ -11,7 +11,18 @@ function bindPopup(button) {
   button.setAttribute('aria-controls', panel.id);
   button.ariaExpanded = 'false';
   panel.onbeforetoggle = event => {
-    button.ariaExpanded = String(event.newState === 'open');
+    const opening = event.newState === 'open';
+    button.ariaExpanded = String(opening);
+    if (!opening) {
+      delete panel.dataset.placement;
+      return;
+    }
+    requestAnimationFrame(() => {
+      const rect = button.getBoundingClientRect();
+      const panelH = panel.offsetHeight || 260;
+      const below = innerHeight - rect.bottom;
+      panel.dataset.placement = (below < panelH + 28 && rect.top > below) ? 'top' : 'bottom';
+    });
   };
   return panel;
 }
@@ -108,6 +119,11 @@ function dateControl(button, initial, fallback) {
   const clear = panel.querySelector('.clear-date');
   const [previous, next] = panel.querySelectorAll('.icon');
   let cursor;
+  let keyboardOpen = false;
+  button.addEventListener('pointerdown', () => { keyboardOpen = false; });
+  button.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') keyboardOpen = true;
+  });
 
   function format(date) {
     return date.getUTCFullYear() + ' 年 ' + (date.getUTCMonth() + 1) + ' 月';
@@ -141,6 +157,7 @@ function dateControl(button, initial, fallback) {
       item.className = 'plain';
       item.textContent = day;
       item.ariaLabel = format(cursor) + ' ' + day + ' 日';
+      if (value === fallback) item.setAttribute('aria-current', 'date');
       item.tabIndex = day === cursor.getUTCDate() ? 0 : -1;
       item.onclick = () => choose(value);
       cell.append(item);
@@ -158,7 +175,10 @@ function dateControl(button, initial, fallback) {
     if (event.newState === 'closed') return;
     cursor = new Date(button.value || fallback);
     render();
-    grid.querySelector('[tabindex="0"]').autofocus = true;
+    if (keyboardOpen) {
+      const target = grid.querySelector('[tabindex="0"]');
+      if (target) target.autofocus = true;
+    }
   });
   previous.onclick = () => changeMonth(-1);
   previous.onkeydown = event => {

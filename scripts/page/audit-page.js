@@ -146,6 +146,14 @@
     return Boolean(el.disabled || el.getAttribute('aria-disabled') === 'true' || el.closest('[aria-disabled="true"], fieldset:disabled'));
   }
 
+  function isRendered(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const cs = style(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+
   function accessibleName(el) {
     const label = el.getAttribute('aria-label');
     if (label && label.trim()) return label.trim();
@@ -290,6 +298,104 @@
         fix: '日期、筛选与操作菜单应改为锚定在触发控件旁的 popover 浮层',
         box: rect.width > 0 && rect.height > 0 ? boxOf(rect) : null
       });
+    }
+    // Open popover / floating picker bounds, dialog footer overlap, and calendar cell proportion checks.
+    const openModalContainers = [
+      ...openDialogs,
+      ...[...document.body.querySelectorAll('[role="dialog"][aria-modal="true"]')]
+        .filter(d => !d.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]') && isRendered(d))
+    ];
+    const popoverSet = new Set();
+    for (const pop of document.body.querySelectorAll('[popover]:popover-open, [role="listbox"], [role="menu"], [data-placement], [role="dialog"]:not([aria-modal="true"])')) {
+      if (pop.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')) continue;
+      if (!isRendered(pop)) continue;
+      const isNativePop = pop.matches('[popover]:popover-open');
+      if (!isNativePop) {
+        const pcs = style(pop);
+        if (pcs.position !== 'fixed' && pcs.position !== 'absolute') continue;
+      }
+      const pr = pop.getBoundingClientRect();
+      if (!isNativePop && (pr.width >= innerWidth * 0.7 || pr.height >= innerHeight * 0.8)) continue;
+      popoverSet.add(pop);
+    }
+    for (const pop of popoverSet) {
+      const pr = pop.getBoundingClientRect();
+      const edges = [
+        ['顶边', pr.top],
+        ['底边', innerHeight - pr.bottom],
+        ['左边', pr.left],
+        ['右边', innerWidth - pr.right]
+      ].sort((a, b) => a[1] - b[1]);
+      if (edges[0][1] < 8) {
+        push({
+          rule: 'check:overlap',
+          severity: 'rough',
+          selector: selectorOf(pop),
+          message: `展开的浮层贴边或超出可视窗口（距${edges[0][0]} ${Math.round(edges[0][1])}px），容易被裁切`,
+          fix: '距视口边缘余量不足时提前翻到触发控件另一侧，保留至少 16px 边缘余量',
+          box: boxOf(pr)
+        });
+      }
+      for (const dlg of openModalContainers) {
+        if (dlg === pop || pop.contains(dlg)) continue;
+        const footer = dlg.querySelector('footer, [class*="footer"], .actions');
+        if (!footer || footer.contains(pop) || pop.contains(footer) || !isRendered(footer)) continue;
+        const fr = footer.getBoundingClientRect();
+        const xo = Math.min(pr.right, fr.right) - Math.max(pr.left, fr.left);
+        const yo = Math.min(pr.bottom, fr.bottom) - Math.max(pr.top, fr.top);
+        if (xo > 8 && yo > 8) {
+          push({
+            rule: 'check:overlap',
+            severity: 'rough',
+            selector: `${selectorOf(pop)} 与 ${selectorOf(footer)}`,
+            message: '展开的浮层遮挡了弹窗底部操作栏',
+            fix: '弹窗下半区的下拉或日历浮层在下方空间不足时应自动翻到触发控件上方',
+            box: boxOf(pr)
+          });
+        }
+      }
+      const dayButtons = [...pop.querySelectorAll('button')]
+        .filter(b => /^\d{1,2}$/.test((b.textContent || '').trim()) && isRendered(b));
+      if (dayButtons.length >= 28) {
+        const sampleBtn = dayButtons[Math.floor(dayButtons.length / 2)];
+        const br = sampleBtn.getBoundingClientRect();
+        if (br.width > 0 && br.height > 0 && br.width / br.height > 1.45) {
+          push({
+            rule: 'check:target-size',
+            severity: 'rough',
+            selector: selectorOf(pop),
+            message: `日历面板被拉成宽扁条（日期格 ${Math.round(br.width)}×${Math.round(br.height)}px，宽高比 ${(br.width / br.height).toFixed(2)}）`,
+            fix: '日历应保持紧凑宽度（约 260–292px）和接近正方的 7 列日期格，不要按输入框 100% 宽度拉伸',
+            box: boxOf(pr)
+          });
+        }
+      }
+    }
+    // Nested double focus ring check on active composite input wrappers (e.g. search box).
+    const activeEl = document.activeElement;
+    if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA') &&
+      !activeEl.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')) {
+      const aCs = style(activeEl);
+      const aHasOutline = aCs.outlineStyle !== 'none' && (parseFloat(aCs.outlineWidth) || 0) >= 1;
+      const wrap = activeEl.parentElement;
+      if (aHasOutline && wrap && wrap !== document.body && wrap !== document.documentElement) {
+        const ar = activeEl.getBoundingClientRect();
+        const wr = wrap.getBoundingClientRect();
+        const wCs = style(wrap);
+        const isTightWrap = wr.height > 0 && wr.height <= ar.height + 24;
+        const wHasFocusVisual = (wCs.outlineStyle !== 'none' && (parseFloat(wCs.outlineWidth) || 0) >= 1) ||
+          (wCs.boxShadow && wCs.boxShadow !== 'none');
+        if (isTightWrap && wHasFocusVisual) {
+          push({
+            rule: 'check:visible-focus',
+            severity: 'rough',
+            selector: `${selectorOf(wrap)} > ${selectorOf(activeEl)}`,
+            message: '组合输入框内外两层同时绘制了焦点环（套娃焦点框）',
+            fix: '焦点环只画在外层 :focus-within 上，内层裸输入框设 outline: none',
+            box: boxOf(wr)
+          });
+        }
+      }
     }
     const PICKER_DIALOG_RE = /(?:picker|calendar|date|select|dropdown|日历|日期|下拉)/i;
     for (const dlg of document.body.querySelectorAll('dialog')) {
