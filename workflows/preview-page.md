@@ -8,11 +8,13 @@
 
 ## 1. 合并旋钮
 
-没有 `.tasteprint/knobs.json`，或本轮有新参考、新要求时执行；否则跳到第 2 节。
+首次生成 `.tasteprint/knobs.json`、更换基准或收到新参考、新要求时执行。其余情况跳到第 2 节。
+
+查看 `.tasteprint/direction.md` 的「基准风格」。默认 `productivity` 可省略 `--baseline`。若为 `editorial`、`consumer-calm` 或 `console-dense`，本节和第 2 节的三条命令必须传同一个 `--baseline <基准名>`，让旋钮默认值、样式底座和调参条计算保持一致。
 
 ```sh
 mkdir -p .tasteprint/work .tasteprint/preview
-node "$SKILL_DIR/scripts/taste.mjs" resolve --project "<项目名>" \
+node "$SKILL_DIR/scripts/taste.mjs" resolve [--baseline <基准名>] --project "<项目名>" \
   --reference "$HOME/.tasteprint/references/<编号>/reference-knobs.json" \
   --output .tasteprint/work/resolved.json --knobs .tasteprint/knobs.json
 ```
@@ -45,15 +47,18 @@ node "$SKILL_DIR/scripts/taste.mjs" resolve --project "<项目名>" \
 ## 2. 生成样式与调参条
 
 ```sh
-node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format css --prefix tp --output .tasteprint/preview/theme.css
-node "$SKILL_DIR/scripts/preview-bar.mjs" --input .tasteprint/knobs.json --prefix tp --mode <light|dark> --output .tasteprint/preview/preview-bar.js
+node "$SKILL_DIR/scripts/tokens.mjs" [--baseline <基准名>] --input .tasteprint/knobs.json --format css --prefix tp --output .tasteprint/preview/theme.css
+node "$SKILL_DIR/scripts/preview-bar.mjs" [--baseline <基准名>] --input .tasteprint/knobs.json --prefix tp --mode <light|dark> --output .tasteprint/preview/preview-bar.js
 ```
 
+- 两条命令都沿用 `.tasteprint/direction.md` 的基准风格，只有默认的 `productivity` 可省略 `--baseline`。
 - `--mode` 填这个产品的默认主题。
 - 每个页面在 `<head>` 引入 `theme.css`，在 `</body>` 前引入 `<script src="preview-bar.js"></script>`。
 - 调参条默认在右下角，可挪到左下角。页面右下角有主要操作时，留出底部余量。
 
 ## 3. 定布局与视觉发挥
+
+按所选基准的 `principles.md` 和示范页把握整体气质，再用第 4.1 节的扩展变量细化表面层次、配色与字阶。
 
 动手前按[设计方向模板](../templates/docs/direction.md)想清首屏内容、视觉扩展配方和 3～5 条关键假设，出页后补写 `.tasteprint/direction.md`。需要现成招数时检索技巧库：
 

@@ -49,13 +49,15 @@ node "$SKILL_DIR/scripts/inspect-project.mjs" --project <项目目录>
 
 先 `mkdir -p` 目标目录。命令都带 `--no-overwrite`；提示文件已存在时先问用户，同意覆盖后才去掉。
 
+查看 `.tasteprint/direction.md` 的「基准风格」。若为 `editorial`、`consumer-calm` 或 `console-dense`，以下三条命令都必须传与已确认试用页相同的 `--baseline <基准名>`。默认 `productivity` 可省略。
+
 ```sh
 # 主题底座文件（由旋钮生成，重跑可更新）
-node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format css --prefix <前缀> --no-overwrite --output <主题文件路径>
+node "$SKILL_DIR/scripts/tokens.mjs" [--baseline <基准名>] --input .tasteprint/knobs.json --format css --prefix <前缀> --no-overwrite --output <主题文件路径>
 # 设计说明
-node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format design-md --prefix <前缀> --name "<项目名>" --no-overwrite --output <设计说明路径>
+node "$SKILL_DIR/scripts/tokens.mjs" [--baseline <基准名>] --input .tasteprint/knobs.json --format design-md --prefix <前缀> --name "<项目名>" --no-overwrite --output <设计说明路径>
 # 参数文件：tokens.json 用 json，tokens.dtcg.json 用 dtcg
-node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format <json|dtcg> --no-overwrite --output <参数文件路径>
+node "$SKILL_DIR/scripts/tokens.mjs" [--baseline <基准名>] --input .tasteprint/knobs.json --format <json|dtcg> --no-overwrite --output <参数文件路径>
 ```
 
 **承接试用页视觉扩展（不丢质感，且保持单一真源）**：

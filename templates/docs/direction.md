@@ -6,6 +6,7 @@
 格式版本: 1
 项目: "{项目名称}"
 默认主题: 浅色 | 深色
+基准风格: productivity | editorial | consumer-calm | console-dense
 旋钮:
   密度:     { 取值: , 来源: 本次要求 | 项目已定 | 参考 XXX | 长期偏好 | 候选偏好 | 基准默认 }
   圆角:     { 取值: , 来源: }
