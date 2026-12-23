@@ -1,6 +1,6 @@
-# Tasteprint 架构（V0.1）
+# Tasteprint 架构（V0.2）
 
-> 状态：2026-12-23 已完成 V0.1 全链路实现、43 项自动化测试与多轮无上下文盲测验收，并同步开放变量层、双模式工程探测与自动检查器升级。实现中发现与本文不符的情况，先修改本文，再修改代码。
+> 状态：2026-12-23 已完成 V0.2 多基准扩展与全链路验收（4 套内置基准风格 + 62 项自动化测试 + 集中学习/盲选评测 + `adopt-existing` Ant Design / Tailwind v4 双实测验收）。实现中发现与本文不符的情况，先修改本文，再修改代码。
 
 ## 1. 定位
 
@@ -57,11 +57,15 @@ tasteprint/
 │   ├── browsers/             推荐 ego-browser；弹性适配宿主内置浏览器与本机其他浏览器工具、仅截图
 │   ├── desktop/              控制本机软件截图（需权限与安全边界）
 │   └── hosts/                Codex、Claude Code、Cursor 等
-├── baseline/                 内置基准设计（默认“克制的生产力工具”，脚本通过路径读取，便于后续扩展多基准）
+├── baseline/                 默认内置基准设计（productivity：克制的生产力工具）
 │   ├── tokens.json           基础值、语义角色、旋钮默认值
 │   ├── principles.md         组合规则，可测量的规则注明对应检查
 │   ├── samples/              示范页面（纯 HTML）
 │   └── sources.md            每个取值的参考来源
+├── baselines/                V0.2 扩展内置基准（按 id 自动解析，与 --baseline <id|dir> 打通）
+│   ├── editorial/            温润编辑与知识阅读（tokens.json、principles.md、samples/）
+│   ├── consumer-calm/        轻盈个人与生活工具（tokens.json、principles.md、samples/）
+│   └── console-dense/        高密研发与数据控制台（tokens.json、principles.md、samples/）
 ├── scripts/                  零依赖脚本（Node 20+）
 │   ├── lib/                  纯函数核心（不导入 node:、不用 window/document，Node 与浏览器共用）
 │   │   ├── exporters/        可插拔主题导出器（CSS / Tailwind / W3C DTCG / DESIGN.md，及 Ant Design 等可选库示例）
@@ -84,7 +88,7 @@ tasteprint/
 |---|---|
 | 新组件库 / 主题格式 | `scripts/lib/exporters/` 新增一个纯函数转换文件 + `templates/kits/` 新增对应模板，均消费统一的完整设计参数 JSON |
 | 新前端框架 / 桌面技术 | `templates/kits/` 新增工程结构模板，前 4 步流程与技术栈无关 |
-| 新基准风格 | 现保留 `baseline/` 目录，脚本接口按路径读取基准；后续新增第二套风格时按目录平迁，不改计算代码 |
+| 新基准风格 | 在 `baselines/<id>/` 新增 `tokens.json`、`principles.md` 与 `samples/`，并在 `scripts/lib/baselines.js` 注册元数据即可通过 `--baseline <id>` 使用，不改配色与导出计算代码 |
 | 新浏览器 / 宿主 / 桌面工具 | `adapters/` 新增一份能力映射说明，页面脚本自包含无需改动 |
 | 新检查项 / 新旋钮 | 检查项在 `audit-page.js` 独立注册；新旋钮通过 `formatVersion` 升级并走 `~/.tasteprint/backups/` 自动备份迁移 |
 | 用户与团队自定义模板 | 优先查找项目 `.tasteprint/templates/`，其次本机 `~/.tasteprint/templates/`，最后回退内置模板，不修改技能目录 |
@@ -240,7 +244,14 @@ Tasteprint 没有后台常驻进程，所有调用均由宿主编程 Agent 驱�
 | 组合规则 | 层级、密度、对齐、状态、克制装饰等规则 |
 | 示范页面 | 任务列表、详情编辑、设置页，覆盖深浅色 |
 
-V0.1 只做一套基准："克制的生产力工具"。
+V0.2 内置 4 套按场景区分的基准风格，通过 `node scripts/baselines.mjs list|recommend` 浏览或按场景推荐，所有脚本均支持 `--baseline <id|dir>` 无缝切换（未传时默认使用 `productivity`）：
+
+| 基准 ID | 名称 | 默认明暗 | 适用场景 | 示范页面 |
+|---|---|---|---|---|
+| `productivity`（默认） | 克制的生产力工具 | `light` | 团队任务、项目管理、协作看板、业务审批 | `baseline/samples/` |
+| `editorial` | 温润编辑与知识阅读 | `light` | 笔记、知识库、读书摘录、长文文档、写作工作台 | `baselines/editorial/samples/reading-notes.html` |
+| `consumer-calm` | 轻盈个人与生活工具 | `light` | 订阅管理、个人财务、习惯打卡、日程清单 | `baselines/consumer-calm/samples/personal-planner.html` |
+| `console-dense` | 高密研发与数据控制台 | `dark` | 发布运维、日志监控、API/SQL 工作台、CI/CD 控制台 | `baselines/console-dense/samples/ops-console.html` |
 
 ### 6.1 设计参数
 
@@ -480,7 +491,7 @@ Skill 目录（只读，可随时删除重装）
 | 布局与浮层边界 | 文字溢出、省略/限行截断缺全文提示、元素重叠（自动区分固定/高位绝对定位抽屉浮层遮罩）、页面横向滚动、展开浮层贴边或超出视口（< 8px）、浮层遮挡弹窗底部操作栏 |
 | 对比度（含焦点环） | 文字 WCAG AA（正文 >= 4.5:1，大字 >= 3:1）、复选/单选/开关轮廓 >= 3:1、输入框边界 >= 1.3:1、样式表与当前聚焦元素的焦点环颜色 >= 3:1（深浅模式均验） |
 | 零原生控件红线 | 全 DOM（含未打开 `<dialog>`）与源码拦截原生 `<select>`、`<datalist>`、`date/time/datetime-local/month/week/color/file/number` 输入、未重置外观的复选/单选/滑块/进度条、缺 `novalidate` 或调用 `reportValidity()` 的原生校验气泡、居中模态 `<dialog>` 充当日期/下拉选择器或弹窗叠层、被拉成宽扁条的日历日期格（宽高比 > 1.45） |
-| 焦点与按压态 | 样式表移除 `outline` 且无替代焦点环（豁免委托给父容器 `:focus-within` 的组合输入框）、运行时检测组合输入框内输入或子按钮与外层同时画出双层套娃焦点环、样式表缺少 `:active` 按压态规则 |
+| 焦点与按压态 | 样式表移除 `outline` 且无替代焦点环（豁免委托给父容器 `:focus-within` / `:focus-visible` 的组合控件与第三方组件库未挂载选择器）、运行时检测组合输入框内输入或子按钮与外层同时画出双层套娃焦点环、样式表缺少 `:active` 按压态规则；支持设置 `window.__tasteprintAuditRoot` 做既有项目单页局部范围检查 |
 | 写死的数值 | 仅扫描本次新增或改动文件（自动跳过 `theme/tokens/overrides.*` 及 `:root` / `[data-theme]` 变量定义），拦截散落在组件规则里的颜色字面量与常规像素/rem（放行 `0/1px`、2px 焦点环及网格/容器几何尺寸） |
 | 可点击区与无障碍 | 交互按钮和链接热区小于 24×24px、纯图标按钮或链接缺少可访问名称 |
 | 中文排版 | 含汉字文本使用负字距、中文文本字体栈缺少常见中文字体回退 |
@@ -624,10 +635,13 @@ Skill 目录（只读，可随时删除重装）
 
 ## 14. 演进与待持续验证
 
-已在 V0.1 实测验证的事项：
+已在 V0.1–V0.2 实测验证的事项：
 
-- **运行环境**：Node.js 20+ 零第三方依赖，纯函数核心与页面表达式双端复用，43 项自动化测试覆盖。
-- **ego-browser 集成**：支持多视口截图、深浅色切换、采集/检查脚本注入与临时任务空间清理，已在多轮无上下文盲测中验证。
+- **运行环境**：Node.js 20+ 零第三方依赖，纯函数核心与页面表达式双端复用，62 项自动化测试覆盖（含四套基准 2,376 组深浅色对比度全量校验）。
+- **多基准风格体系**：内置 `productivity`、`editorial`、`consumer-calm`、`console-dense` 4 套基准及其完整纯 HTML 示范页，四组视口×明暗实测与源码扫描均为 0 阻断 / 0 明显 / 0 细节。
+- **已有项目零侵入交付**：在 React 19 + Ant Design v5 与 React 19 + Tailwind v4 双模拟工程上完成无上下文盲测验收，验证脏工作区隔离、增量文档合并、局部作用域审计与项目专属技能生成。
+- **集中学习与盲选闭环**：完成 2 批（10 个站点）集中学习沉淀 22 条技巧并开展三方盲选评测，验证带技巧库版本在真人胜率与零故障率上显著领先。
+- **ego-browser 集成**：支持多视口截图、深浅色切换、采集/检查脚本注入与临时任务空间清理。
 - **压力测试视口与状态**：已确定宽窗 `1280×800`、窄窗 `960×720`（及移动端抽屉场景），并配套 `normal` / `long` / `empty` 数据状态切换钩子。
 
 仍需持续跟踪的事项：
@@ -637,4 +651,3 @@ Skill 目录（只读，可随时删除重装）
 | 各宿主在对话中显示本地图片的方式 | 随 Codex、Claude Code、Cursor 等宿主版本迭代持续验证 |
 | 非默认浏览器适配（如 BrowserSkill 等） | 部分浏览器工具的页面脚本执行与深浅色模拟能力有限，按需补充适配说明 |
 | Google DESIGN.md 规范 | 规范仍在演进，后续如字段调整同步更新 `scripts/lib/exporters/design-md.js` |
-| 多基准风格扩展 | 目前仅内置“克制的生产力工具”一套基准，后续按 `--baseline` 目录机制扩展更多风格基准 |

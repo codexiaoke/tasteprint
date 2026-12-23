@@ -11,8 +11,46 @@ Tasteprint 是运行在 Codex、Claude Code、Cursor 等编程助手里的统一
 ## 核心特点
 
 - **不影响用户的正常使用**：试用页放在独立目录 `.tasteprint/preview/`，样式带专属前缀不改全局，文件导出支持 `--no-overwrite` 防误覆盖，不动未提交的 Git 改动，装新包先问，浏览器与本机软件只看不改，私人截图只存本机 `~/.tasteprint/`。
-- **开放底座 + 硬底线脚本分工**：`theme.css` 与 6 个旋钮提供 OKLCH 确定性起步骨架，视觉扩展可在深浅变量层（`overrides.css`）自由发挥不被锁死；确定性零依赖脚本守住零原生控件、对比度（含深浅焦点环）、套娃焦点、浮层贴边/遮挡、热区、中文排版与源码硬编码等硬底线；审美构图、动效手感与亲自看图体验交给宿主 AI。
-- **双模式工程交付与自包含项目技能**：自动摸底已有项目（`adopt-existing` 顺应既有目录与样式约定）或新项目（`greenfield-nibferry` 分层结构），支持 CSS 变量、Tailwind v4、W3C DTCG 2025.10、Google `DESIGN.md` 及任意现成组件库接入（内置 Ant Design 作为可选示例）；可生成含 `SKILL.md`、可编译示例与验收基准图的项目专属 UI 技能包，卸载 Tasteprint 后照常独立使用。
+- **4 套内置基准风格 + 开放变量层**：覆盖生产力工具、编辑阅读、个人生活与高密控制台四类场景，按需求自动推荐起步基准；`theme.css` 与 6 个旋钮提供 OKLCH 确定性骨架，项目视觉扩展可在 `overrides.css` 自由发挥不被锁死。
+- **确定性硬底线脚本 + 宿主视觉验收**：零依赖脚本守住零原生控件、对比度（含深浅焦点环）、套娃焦点、浮层贴边/遮挡、热区、中文排版与源码硬编码等红线，支持 `window.__tasteprintAuditRoot` 局部范围检查与现成组件库焦点过滤；审美构图与亲自看图体验交给宿主 AI。
+- **双模式工程交付与自包含项目技能**：自动摸底已有项目（`adopt-existing` 顺应既有目录与样式约定，不碰未提交改动和无关页面）或新项目（`greenfield-nibferry` 分层结构），支持 CSS 变量、Tailwind v4、W3C DTCG 2025.10、Google `DESIGN.md` 及任意现成组件库接入（内置 Ant Design 作为可选示例）；可生成含 `SKILL.md`、可编译示例与验收基准图的项目专属 UI 技能包，卸载 Tasteprint 后照常独立使用。
+
+## 实拍效果展示
+
+四套内置基准（均为零第三方依赖、双击可试用的真实浏览器截屏，全量自动检查 0 阻断 / 0 明显 / 0 细节）：
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/baseline-productivity.png" alt="productivity 基准：克制的生产力工具" />
+      <br /><strong><code>productivity</code> · 克制的生产力工具（默认）</strong><br />
+      <sub>团队任务、协作看板、审批工单 · 浅色默认 · 示范页：<code>baseline/samples/task-list.html</code></sub>
+    </td>
+    <td width="50%">
+      <img src="docs/assets/baseline-editorial.png" alt="editorial 基准：温润编辑与知识阅读" />
+      <br /><strong><code>editorial</code> · 温润编辑与知识阅读</strong><br />
+      <sub>读书摘录、知识库、长文写作 · 暖纸色 15/26px · 示范页：<code>baselines/editorial/samples/reading-notes.html</code></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/baseline-consumer-calm.png" alt="consumer-calm 基准：轻盈个人与生活工具" />
+      <br /><strong><code>consumer-calm</code> · 轻盈个人与生活工具</strong><br />
+      <sub>订阅提醒、个人财务、习惯打卡 · 柔和圆角与 38px 主指标 · 示范页：<code>baselines/consumer-calm/samples/personal-planner.html</code></sub>
+    </td>
+    <td width="50%">
+      <img src="docs/assets/baseline-console-dense.png" alt="console-dense 基准：高密研发与数据控制台" />
+      <br /><strong><code>console-dense</code> · 高密研发与数据控制台</strong><br />
+      <sub>发布运维、实时日志、API/SQL 工作台 · 深色默认 13px 高密列表 · 示范页：<code>baselines/console-dense/samples/ops-console.html</code></sub>
+    </td>
+  </tr>
+</table>
+
+**试用页 → 既有项目零侵入交付对照**（左：纯 HTML 试用页与右下角「调样式」条；右：接入已有 React 19 + Tailwind v4 工程后的真实界面，原侧栏与无关页面保持零改动）：
+
+![试用页与既有工程交付对照](docs/assets/delivery-compare.png)
+
+> 可随时在本地查看或按场景推荐内置基准：`node scripts/baselines.mjs list`、`node scripts/baselines.mjs recommend --query "个人订阅提醒"`。
 
 ## 安装（整包克隆）
 
