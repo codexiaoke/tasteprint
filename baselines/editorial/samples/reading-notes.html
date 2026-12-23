@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>页间 · 读书摘录</title>
+  <link rel="stylesheet" href="./theme.css">
+  <link rel="stylesheet" href="./reading-notes.css">
+  <script defer src="./reading-notes.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="journal" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M3 8h3m-3 8h3m6-8h5m-5 4h3"/></symbol>
+    <symbol id="bookmark" viewBox="0 0 24 24"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z"/></symbol>
+    <symbol id="find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L20.5 7.5a2.8 2.8 0 0 0-4-4ZM14 6l4 4"/></symbol>
+    <symbol id="feather" viewBox="0 0 24 24"><path d="M5 19v-6l8-8a4.3 4.3 0 1 1 6 6l-2 2h-4l2 2-4 4H5Zm-3 3 12-12"/></symbol>
+    <symbol id="panel" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+  </svg>
+
+  <aside>
+    <nav aria-label="摘录目录">
+      <div class="brand row">
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <path fill="currentColor" stroke="none" d="M2 10q9 0 15 6v16Q11 27 2 27Zm32 0q-9 0-15 6v16q6-5 15-5ZM18 13Q10 10 11 3q8 2 7 10Zm2-2Q20 4 28 2q-1 7-8 9Z"/>
+          <path class="vein" d="M6 16q4 0 8 3m8 0q4-3 8-3M6 21q4 0 8 3m8 0q4-3 8-3"/>
+        </svg>
+        页间
+        <button class="icon compact" id="close-nav" aria-label="关闭目录"><svg aria-hidden="true"><use href="#close"/></svg></button>
+      </div>
+      <button class="filter" id="all"><svg aria-hidden="true"><use href="#journal"/></svg>全部摘录<small></small></button>
+      <button class="filter" id="saved"><svg aria-hidden="true"><use href="#bookmark"/></svg>我的收藏<small></small></button>
+      <h2>书目</h2>
+      <div id="books"></div>
+      <h2>标签</h2>
+      <div id="topics"></div>
+    </nav>
+  </aside>
+  <dialog id="directory" aria-label="摘录目录" closedby="any"></dialog>
+
+  <main>
+    <div class="toolbar row">
+      <button class="icon compact" id="open-nav" aria-label="打开目录"><svg aria-hidden="true"><use href="#panel"/></svg></button>
+      <div class="search row" role="search">
+        <svg aria-hidden="true"><use href="#find"/></svg>
+        <input id="query" placeholder="搜索摘录、批注或书名" aria-label="搜索摘录、批注或书名">
+        <button class="icon" id="clear" aria-label="清空搜索" hidden><svg aria-hidden="true"><use href="#close"/></svg></button>
+      </div>
+      <div class="toast row" role="status" inert>
+        <span></span><button>撤销</button>
+      </div>
+      <button class="icon" id="theme" aria-label="切换深色模式">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      </button>
+      <button class="primary" id="create" aria-label="新建摘录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg><span>新建摘录</span></button>
+    </div>
+
+    <div class="paper">
+      <header class="row">
+        <h1 tabindex="-1">全部摘录</h1>
+        <span id="count" aria-live="polite"></span>
+        <button id="back" hidden>返回摘录</button>
+        <svg class="landscape" viewBox="0 0 320 94" aria-hidden="true">
+          <defs>
+            <path id="pine" d="M0 0v-34m0 3-3 6 3-2 3 2-3-6m0 5-5 7 4-1-6 7 5-2-6 8 8-3 8 3-6-8 5 2-6-7 4 1Z"/>
+            <pattern id="hatch" width="4" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+              <path d="M1 0v5m2 0v2" stroke="currentColor" stroke-width=".7"/>
+            </pattern>
+          </defs>
+          <circle cx="215" cy="33" r="15" class="sun"/>
+          <path opacity=".12" d="M6 81q20-2 33-9l27-6 21-10 6 1 20-8 24-16 9 2 9-4 12 3 12-5 14 10 8-1 18 11 19-4 26 15 32 21Z"/>
+          <path opacity=".23" d="M33 84 70 74l34-13 9 1 12-5 5 1 26-12 11 1 9-4 26 13 32 5 27 15Z"/>
+          <path opacity=".62" fill="url(#hatch)" d="M44 85 92 69l15-3 12 1 46-20 9-3 26 13 36 9 16 16Z"/>
+          <path opacity=".5" d="m111 84 30-10 17-2 29-13 5 1 15-4 10-6 6 1 16-10 13 6 19 13 15 4 22 20Z"/>
+          <path fill="url(#hatch)" d="m163 81 24-20 23-5 29-15 45 34Z"/>
+          <path fill="var(--tp-canvas)" d="M21 82Q70 78 115 79t79-5q30-3 71 1l23 19H0Z"/>
+          <g stroke="currentColor" stroke-width=".85" fill="none">
+            <path d="M9 85h73m-46 4h24m11 0h42m-13-6h59m-26 5h34m-8-9h22m6 6h52m-93 6h64m-14-12h25M68 81h17"/>
+            <path d="M89 36q4-1 6 3 1-5 6-6m-25 9 4 2 4-4m25-14q4-1 6 2 1-4 5-5"/>
+            <path d="m112 75 1-14 4 10m-19 1 15-8m-20 9h37l-6 3h-24Z"/>
+          </g>
+          <g stroke="currentColor" stroke-width="1.1" stroke-linejoin="round">
+            <path d="m170 94 25-4 11-3 17-1 7-4 14-1 15-7 12 1 12 5 10 2 7 4 19 8Z"/>
+            <use href="#pine" transform="translate(232 84) scale(.57)"/>
+            <use href="#pine" transform="translate(244 83) scale(.88)"/>
+            <use href="#pine" transform="translate(252 81) scale(.65)"/>
+            <use href="#pine" transform="translate(265 79) scale(1.25 1.52)"/>
+            <use href="#pine" transform="translate(277 81) scale(1.04)"/>
+            <use href="#pine" transform="translate(285 84) scale(.73)"/>
+            <use href="#pine" transform="translate(297 88) scale(.44)"/>
+          </g>
+        </svg>
+      </header>
+      <section id="list" aria-label="摘录列表"></section>
+      <section id="empty" hidden>
+        <p>没有符合条件的摘录</p>
+        <button id="reset" class="secondary">查看全部摘录</button>
+      </section>
+    </div>
+  </main>
+
+  <template id="entry">
+    <article>
+      <blockquote></blockquote>
+      <div class="row meta">
+        <button class="source"></button>
+        <span class="page"></span>
+        <button class="topic"></button>
+        <button class="annotate" hidden>批注选段</button>
+        <button class="icon favorite" aria-label="收藏摘录"><svg aria-hidden="true"><use href="#bookmark"/></svg></button>
+        <button class="icon edit" aria-label="编辑摘录"><svg aria-hidden="true"><use href="#edit"/></svg></button>
+      </div>
+      <div class="annotation row">
+        <svg aria-hidden="true"><use href="#feather"/></svg>
+        <p></p>
+      </div>
+    </article>
+  </template>
+
+  <dialog id="editor" aria-labelledby="editor-title" closedby="any">
+    <form novalidate>
+      <div class="row">
+        <h2 id="editor-title">新建摘录</h2>
+        <button type="button" class="icon" id="cancel" aria-label="关闭编辑"><svg aria-hidden="true"><use href="#close"/></svg></button>
+      </div>
+      <div class="fields">
+        <fieldset><legend>书目</legend><div id="book-options"></div></fieldset>
+        <label for="excerpt">摘录原文</label>
+        <textarea id="excerpt" rows="4" required aria-describedby="error" autofocus placeholder="写下想要留住的段落"></textarea>
+        <p id="error" role="alert" hidden>请填写摘录原文</p>
+        <label for="note">我的批注</label>
+        <textarea id="note" rows="3" placeholder="选填"></textarea>
+        <div class="row">
+          <fieldset><legend>标签</legend><div id="topic-options"></div></fieldset>
+          <label>页码<input id="page" inputmode="numeric" maxlength="5" placeholder="选填"></label>
+        </div>
+      </div>
+      <footer class="row">
+        <button class="secondary" id="discard" type="button">取消</button>
+        <button class="primary" type="submit">保存摘录</button>
+      </footer>
+    </form>
+  </dialog>
+</body>
+</html>
