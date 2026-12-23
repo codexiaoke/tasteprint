@@ -38,21 +38,23 @@ node "$SKILL_DIR/scripts/inspect-project.mjs" --project <项目目录>
 
 | 交付方式 | 工程模板 | 主题文件 | 参数文件 | 设计说明 |
 |---|---|---|---|---|
-| 放进现有项目，自己写 | [自写组件](../templates/kits/react-custom.md)路径 A | `<UI目录>/theme/theme.css` | `<UI目录>/theme/tokens.json` | `<项目根>/DESIGN.md` |
-| 单独组件库，自己写 | [自写组件](../templates/kits/react-custom.md)路径 B | `<库目录>/src/theme/theme.css` | `<库目录>/src/theme/tokens.json` | `<库目录>/DESIGN.md` |
+| 放进现有项目，自己写 | [自写组件](../templates/kits/react-custom.md)路径 A | `<UI目录>/theme/theme.css`（+ 按需 `overrides.css`） | `<UI目录>/theme/tokens.json` | `<项目根>/DESIGN.md` |
+| 单独组件库，自己写 | [自写组件](../templates/kits/react-custom.md)路径 B | `<库目录>/src/theme/theme.css`（+ 按需 `overrides.css`） | `<库目录>/src/theme/tokens.json` | `<库目录>/DESIGN.md` |
 | 基于现成组件库 | [组件库接入](../templates/kits/library-adapter.md) | `<UI目录>/theme/`，按库的主题机制 | 按需 | `<项目根>/DESIGN.md` |
-| 只要设计指导 | [纯设计指导](../templates/kits/design-guide.md) | `<项目根>/.tasteprint/theme.css` | `<项目根>/.tasteprint/tokens.dtcg.json` | `<项目根>/DESIGN.md` |
+| 只要设计指导 | [纯设计指导](../templates/kits/design-guide.md) | `<项目根>/.tasteprint/theme.css`（+ 按需 `overrides.css`） | `<项目根>/.tasteprint/tokens.dtcg.json` | `<项目根>/DESIGN.md` |
 
 先 `mkdir -p` 目标目录。命令都带 `--no-overwrite`；提示文件已存在时先问用户，同意覆盖后才去掉。
 
 ```sh
-# 主题文件
+# 主题底座文件（由旋钮生成，重跑可更新）
 node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format css --prefix <前缀> --no-overwrite --output <主题文件路径>
 # 设计说明
 node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format design-md --prefix <前缀> --name "<项目名>" --no-overwrite --output <设计说明路径>
 # 参数文件：tokens.json 用 json，tokens.dtcg.json 用 dtcg
 node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format <json|dtcg> --no-overwrite --output <参数文件路径>
 ```
+
+**承接试用页视觉扩展（不丢质感）**：若试用页在 `theme.css` 之上定义了项目专属的深浅色变量（如多级底壳/画布表面、发丝半透明边、黑白主按钮配信号点缀色、自定义阴影或专用字号），把它们统一换成 `--<前缀>-*` 前缀写入同目录的 `overrides.css`（在样式入口紧随 `theme.css` 引入，确保今后重跑 `tokens.mjs` 不会覆盖扩展层），并把这组扩展变量与表面配方补写进 `DESIGN.md` 和项目专属 `SKILL.md`。
 
 再按工程模板写组件，遵守[实现标准](preview-page.md#4-实现标准)。
 

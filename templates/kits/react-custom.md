@@ -6,7 +6,7 @@
 
 | 目录 | 放什么 |
 |---|---|
-| `theme/` | 脚本生成的主题变量与参数文件，不手改 |
+| `theme/` | 脚本生成的 `theme.css` / `tokens.json`（底座，重跑可更新），以及按需承接试用页视觉扩展变量的 `overrides.css`（带 `--<前缀>-*` 前缀） |
 | `components/layout/` | 工作区容器、侧栏、分栏手柄、滚动区 |
 | `components/input/` | 按钮、输入框、字段、下拉、日期、开关、复选框 |
 | `components/navigation/` | 导航项、标签页、面包屑 |
@@ -20,7 +20,7 @@
 一个组件一个目录，如 `components/input/Button/`：
 
 - `Button.tsx`：只接收属性和回调，不写死业务文案；
-- `Button.css`：只用 `.<前缀>-*` 类名和 `var(--<前缀>-*)` 变量，不写裸标签选择器；
+- `Button.css`：只用 `.<前缀>-*` 类名和 `var(--<前缀>-*)` 变量（含底座与 `overrides.css` 扩展变量），不写裸标签选择器，不散落硬编码色值；
 - `README.md`：最小用例、属性表、键盘行为。
 
 动效、悬停、对齐和控件遵守[实现标准](../../workflows/preview-page.md#4-实现标准)。
@@ -37,6 +37,7 @@
 ├── index.ts              # 统一导出
 ├── theme/
 │   ├── theme.css
+│   ├── overrides.css     # 可选：承接试用页确认的深浅色视觉扩展变量
 │   └── tokens.json
 └── components/<分组>/<组件名>/
 ```
@@ -60,7 +61,7 @@
 ├── skills/<库名>-ui/SKILL.md      # 用户同意时生成
 ├── src/
 │   ├── index.ts
-│   ├── theme/                     # theme.css、tokens.json、theme.ts
+│   ├── theme/                     # theme.css、overrides.css（可选）、tokens.json、theme.ts
 │   └── components/<分组>/<组件名>/
 ├── preview/                       # 可运行的组件预览与确认页
 └── tests/                         # 主题变量与核心交互的基础测试

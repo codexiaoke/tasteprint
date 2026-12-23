@@ -4,7 +4,7 @@
 const SEVERITY_ORDER = { blocking: 0, rough: 1, detail: 2 };
 const SEVERITY_LABEL = { blocking: '阻断', rough: '明显', detail: '细节' };
 
-const THEME_FILE = /(?:^|[\\/])(?:theme|tokens)\.(?:css|scss|less|js|mjs|ts|json)$/i;
+const THEME_FILE = /(?:^|[\\/])(?:theme|tokens|overrides)\.(?:css|scss|less|js|mjs|ts|json)$/i;
 const SCRIPT_FILE = /\.(?:[cm]?js|jsx|tsx|ts)$/i;
 const COLOR_LITERAL = /#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b|\b(?:rgba?|hsla?|oklch)\s*\([^)]+\)/gi;
 const NAMED_COLOR_LITERAL = /(?:^|[:\s,(])(white|black|red|blue|green|gray|grey|orange|yellow|purple|pink|silver)(?=[\s;,)]|$)/gi;

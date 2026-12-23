@@ -8,9 +8,9 @@
 
 | 文件 | 用途与补充要求 |
 |---|---|
-| `<项目根>/DESIGN.md` | 脚本生成参数部分，再手写三节：页面结构、关键假设、核心组件的状态与约束 |
+| `<项目根>/DESIGN.md` | 脚本生成底座参数，再补写四节：视觉扩展变量与表面配方、页面结构、关键假设、核心组件的状态与约束 |
 | `<项目根>/.tasteprint/tokens.dtcg.json` | W3C DTCG 参数文件，供 Figma、Style Dictionary、SwiftUI、Flutter 转换使用 |
-| `<项目根>/.tasteprint/theme.css` | 深浅色语义变量，网页与套壳桌面可直接引用；原生项目不生成 |
+| `<项目根>/.tasteprint/theme.css` | 底座深浅色语义变量（含按需配套的 `overrides.css` 视觉扩展层），网页与套壳桌面可直接引用；原生项目不生成 |
 | 项目专属 `SKILL.md` | 用户同意时，按[项目专属技能模板](../docs/project-ui-skill.md)生成 |
 | `.tasteprint/preview/` | 已有试用页时保留，作为视觉和交互样例 |
 

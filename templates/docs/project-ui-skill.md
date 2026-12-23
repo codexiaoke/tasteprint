@@ -23,8 +23,8 @@ description: {项目名称}的界面开发规范，包含主题变量、现有�
 
 ## 1. 主题与样式
 
-- 样式入口：`{import '@/ui/theme/theme.css'}`，全项目只引入一次。
-- 颜色、间距、圆角、字号、动效时长只引用 `--{prefix}-*` 变量，取值见 `{DESIGN.md 路径}`。
+- 样式入口：`{import '@/ui/theme/theme.css'}` 及（如有）`{import '@/ui/theme/overrides.css'}`，全项目只引入一次。
+- 颜色与视觉质感消费 `--{prefix}-*` 底座及项目扩展变量（深浅成对定义），完整配方见 `{DESIGN.md 路径}`；布局几何尺寸（网格轨道、容器最大宽、响应式 `clamp()` 等）按画面比例书写。
 - 用 `data-theme="light|dark"` 切换主题，新页面两种都要看过。
 - 类名用 `.{prefix}-*`，不写 `button`、`input`、`body` 等裸标签样式。
 
@@ -51,7 +51,7 @@ description: {项目名称}的界面开发规范，包含主题变量、现有�
 ## 4. 禁止
 
 - 引入新的组件库或网络字体，除非用户同意。
-- 在组件里写颜色或像素字面量。
+- 在组件规则里散落硬编码颜色（需先成对定义在 `theme/overrides.css` 变量层），或直接使用浏览器原生 `<select>`、`<datalist>`、`date/time/color/file/number` 与原生校验气泡。
 - 漏掉空状态、出错状态和超长标题。
 
 ## 5. 改完检查
