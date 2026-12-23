@@ -12,6 +12,9 @@ node "$SKILL_DIR/scripts/inspect-project.mjs" --project <项目目录>
 
 按结果处理：
 
+- `architectureMode`：
+  - `adopt-existing`（已有项目）：优先顺应 `existingConventions` 与 `recommendedUiDir`、`recommendedThemeDir`、`recommendedSkillDir`、`styling`（如 Tailwind、CSS Modules），绝不另起与原项目冲突的目录；
+  - `greenfield-nibferry`（空目录或新项目）：采用参照 Nibferry 提炼的默认分层架构（单仓应用或独立组件库）。
 - `templates`：同名模板已按“项目 > 本机 > 内置”选好，后面读取模板时用这里给出的 `path`。
 - `hasDirtyGit` 为 `true`：告诉用户“有还没提交的修改，我只新增文件或改你同意的文件，不会覆盖它们”。
 - `packageJsonWarning` 非空：先告诉用户，不要据此猜技术栈。
@@ -34,13 +37,14 @@ node "$SKILL_DIR/scripts/inspect-project.mjs" --project <项目目录>
 
 ## 3. 生成交付物
 
-`<UI目录>` 取摸底结果的 `recommendedUiDir`，`<前缀>` 取 `recommendedPrefix`，用户另有要求时以用户为准。
+`<UI目录>` 取摸底结果的 `recommendedUiDir`，`<主题目录>` 取 `recommendedThemeDir`，`<技能目录>` 取 `recommendedSkillDir`，`<前缀>` 取 `recommendedPrefix`，用户另有要求时以用户为准。
 
 | 交付方式 | 工程模板 | 主题文件 | 参数文件 | 设计说明 |
 |---|---|---|---|---|
-| 放进现有项目，自己写 | [自写组件](../templates/kits/react-custom.md)路径 A | `<UI目录>/theme/theme.css`（+ 按需 `overrides.css`） | `<UI目录>/theme/tokens.json` | `<项目根>/DESIGN.md` |
-| 单独组件库，自己写 | [自写组件](../templates/kits/react-custom.md)路径 B | `<库目录>/src/theme/theme.css`（+ 按需 `overrides.css`） | `<库目录>/src/theme/tokens.json` | `<库目录>/DESIGN.md` |
-| 基于现成组件库 | [组件库接入](../templates/kits/library-adapter.md) | `<UI目录>/theme/`，按库的主题机制 | 按需 | `<项目根>/DESIGN.md` |
+| 放进已有项目，自己写 | [自写组件](../templates/kits/react-custom.md)模式一 | `<主题目录>/theme.css`（+ 按需 `overrides.css`） | `<主题目录>/tokens.json` | `<项目根>/DESIGN.md` |
+| 从零新建应用，自己写 | [自写组件](../templates/kits/react-custom.md)模式二路径 A | `src/theme/theme.css`（+ 按需 `overrides.css`） | `src/theme/tokens.json` | `<项目根>/DESIGN.md` |
+| 单独组件库，自己写 | [自写组件](../templates/kits/react-custom.md)模式二路径 B | `<库目录>/packages/react/src/theme/theme.css`（单包可用 `src/theme/`） | 同目录 `tokens.json` | `<库目录>/DESIGN.md` |
+| 基于现成组件库 | [组件库接入](../templates/kits/library-adapter.md) | `<主题目录>/`，按库的主题机制 | 按需 | `<项目根>/DESIGN.md` |
 | 只要设计指导 | [纯设计指导](../templates/kits/design-guide.md) | `<项目根>/.tasteprint/theme.css`（+ 按需 `overrides.css`） | `<项目根>/.tasteprint/tokens.dtcg.json` | `<项目根>/DESIGN.md` |
 
 先 `mkdir -p` 目标目录。命令都带 `--no-overwrite`；提示文件已存在时先问用户，同意覆盖后才去掉。
@@ -60,7 +64,11 @@ node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format <js
 
 ## 4. 项目专属 UI 技能
 
-用户在第 1 节同意后，按[项目专属技能模板](../templates/docs/project-ui-skill.md)生成。
+用户在第 1 节同意后，按[项目专属技能模板](../templates/docs/project-ui-skill.md)在 `<技能目录>/<项目>-ui/`（单独组件库放在 `skills/<库名>-ui/`）生成完整技能包：
+- `SKILL.md`：场景路由表、公开组件用法与验收标准；
+- `assets/`：1～3 份真实可编译的页面/工作区组合示例（仅纯设计指导时省略）；
+- `references/`：把确认过的深浅色验收截图 PNG 复制进去，供后续 AI 直观对齐视觉基准；
+- 经用户同意后，在根部 `AGENTS.md` 补充一行指引（已有 `AGENTS.md` 时只追加不覆盖）。
 
 ## 5. 验收并汇报
 

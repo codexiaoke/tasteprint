@@ -1,70 +1,139 @@
-# 自写组件与组件库模板
+# 自写组件与工程架构模板（参照 Nibferry 提炼）
 
-以 React 为例；其他框架沿用同样的分组、单组件目录和样式隔离，换成该框架的写法。只生成试用页实际用到的组件。
+以 React + TypeScript 为例；Vue、Svelte 等框架沿用同样的分层、单组件目录、样式隔离和技能包结构，换成对应框架写法。**只生成确认页真实用到的组件和能力分组，绝不提前建空壳目录。**
 
-## 1. 分组（两条路径共用）
+## 架构分流原则
+
+先看 `inspect-project.mjs` 返回的 `architectureMode` 与 `existingConventions`：
+
+- **`adopt-existing`（用户已有项目）**：**一切顺应原项目规范**。组件放 `recommendedUiDir`、主题放 `recommendedThemeDir`、样式后缀与写法沿用原项目（Tailwind / CSS Modules / Less / Sass / plain CSS）、项目专属技能放 `recommendedSkillDir`，不另起与原项目冲突的目录体系。
+- **`greenfield-nibferry`（空目录或从零新建）**：按下方参照 Nibferry 提炼的默认架构落地（可选**应用工程**或**独立组件库 / Monorepo**）。不复制 Nibferry 代码，也不要求引入它为依赖。
+
+---
+
+## 1. 能力模块分组（两种模式共用）
+
+按 UI 能力组织组件，只创建当前项目实际用到的分组：
 
 | 目录 | 放什么 |
 |---|---|
-| `theme/` | 脚本生成的 `theme.css` / `tokens.json`（底座，重跑可更新），以及按需承接试用页视觉扩展变量的 `overrides.css`（带 `--<前缀>-*` 前缀） |
-| `components/layout/` | 工作区容器、侧栏、分栏手柄、滚动区 |
-| `components/input/` | 按钮、输入框、字段、下拉、日期、开关、复选框 |
-| `components/navigation/` | 导航项、标签页、面包屑 |
-| `components/menu/` | 下拉菜单、右键菜单 |
-| `components/feedback/` | 弹窗、空状态、提示、加载占位 |
-| `components/display/` | 标签、表格等展示部件 |
-| `components/<产品特有>/` | 如 `conversation/` 的消息、发送栏；业务数据和请求留给调用方 |
+| `theme/` | 底座 `theme.css` + `tokens.json`（脚本生成，重跑可更新）、按需承接试用页视觉扩展的 `overrides.css`（`--<前缀>-*`），以及供 TS/JS 消费的 `tokens.ts` |
+| `components/layout/` | 应用壳、侧栏、顶栏、堆叠/行内间距、分栏与滚动区（`AppShell`、`Stack`、`ScrollArea`） |
+| `components/input/` | 按钮、输入框、文本域、字段容器、复制按钮（`Button`、`Input`、`Textarea`、`Field`） |
+| `components/selection/` | 自绘下拉、日期选择、复选框、单选组、开关、滑杆（`Select`、`DatePicker`、`Checkbox`、`Switch`） |
+| `components/navigation/` | 导航项、标签页、面包屑（`Tabs`、`SidebarNav`） |
+| `components/menu/` | 下拉菜单、右键菜单、操作菜单（`DropdownMenu`） |
+| `components/overlay/` | 弹窗、右侧检视抽屉、悬浮提示（`Dialog`、`Drawer`、`Tooltip`） |
+| `components/feedback/` | 轻提示条、警示条、空状态、进度指示、徽标（`Toast`、`Alert`、`EmptyState`、`Progress`） |
+| `components/display/` | 表格、标签、头像、附件项（`Table`、`Tag`、`Avatar`） |
+| `components/disclosure/` | 折叠面板、展开详情（`Disclosure`） |
+| `components/search/` | 搜索弹窗、命令面板（`SearchDialog`） |
+| `components/<产品特有>/` | 业务专属领域组件（如对话类用 `conversation/`），仍保持纯受控，业务请求与状态留给调用方 |
 
-## 2. 单个组件
+## 2. 单组件自包含规范
 
-一个组件一个目录，如 `components/input/Button/`：
+每个公开组件一个同名目录（如 `components/selection/Select/`），只为实际存在的逻辑建文件：
 
-- `Button.tsx`：只接收属性和回调，不写死业务文案；
-- `Button.css`：只用 `.<前缀>-*` 类名和 `var(--<前缀>-*)` 变量（含底座与 `overrides.css` 扩展变量），不写裸标签选择器，不散落硬编码色值；
-- `README.md`：最小用例、属性表、键盘行为。
+- `<Name>.tsx`：主实现与公开 Props 类型，只接收属性与回调，不写死业务文案；
+- `<Name>.css`（已有项目用 CSS Modules 时改为 `<Name>.module.css`）：只用 `.<前缀>-*` 类名和 `var(--<前缀>-*)` 变量（含底座与 `overrides.css` 扩展变量），不写裸标签选择器，不散落硬编码色值；
+- `README.md`（必填）：写清组件职责、**从公开根入口导入的最小用例**、Props 与回调表、状态归属、依赖的父组件/插槽，以及键盘与焦点行为。改动公开行为时同步更新它。
 
-动效、悬停、对齐和控件遵守[实现标准](../../workflows/preview-page.md#4-实现标准)。
+动效、悬停、对齐和零原生控件红线遵守[实现标准](../../workflows/preview-page.md#4-实现标准)。菜单、下拉、弹窗、日期等浮层的交互底层，按用户在交付第 1 步的选择：
 
-菜单、下拉、弹窗、提示浮层的交互底层，按用户在交付第 1 步的选择：
+- **自己写**：用 `<dialog>`、`popover` 等原生能力，补齐键盘、锚定与焦点返回，不加依赖；
+- **装无样式底层**（如 Radix Primitives、Floating UI）：先列出包名，用户同意后再安装。
 
-- **自己写**：用 `<dialog>`、`popover` 等原生能力，补齐键盘与焦点处理，不加依赖；
-- **装工具包**（如 Radix Primitives、Floating UI）：先列出包名，用户同意后再安装。
+---
 
-## 路径 A：放进现有项目
+## 模式一：放进已有项目（`adopt-existing`）
+
+顺应 `inspect-project.mjs` 探测到的既有路径与样式体系，只在原项目缺省处回退默认值：
 
 ```text
-<UI目录>/
-├── index.ts              # 统一导出
-├── theme/
+<项目根>/
+├── DESIGN.md                              # 已有则增量合并，不覆盖
+├── <recommendedSkillDir>/<项目>-ui/       # 顺应 .agents/skills、.claude/skills 等既有位置
+│   ├── SKILL.md
+│   ├── assets/                            # 1～3 份真实可编译组合示例
+│   └── references/                        # 确认过的深浅色截图
+├── <recommendedThemeDir>/                 # 如 src/styles/、src/theme/ 或 <UI目录>/theme/
 │   ├── theme.css
-│   ├── overrides.css     # 可选：承接试用页确认的深浅色视觉扩展变量
+│   ├── overrides.css                      # 可选：承接试用页深浅色视觉扩展变量
 │   └── tokens.json
-└── components/<分组>/<组件名>/
+└── <recommendedUiDir>/                    # 如 src/components/ui/、components/ui/ 或 src/ui/
+    ├── index.ts                           # 公开根入口，外部只从这里导入
+    └── <能力模块>/<组件名>/                # <Name>.tsx + 样式 + README.md
 ```
 
-用户同意改造旧页面时，按顺序做：
+用户同意改造已有旧页面时，按四步渐进替换，不破坏现有页面运行：
 
-1. **查**：找出目标页面里写死的颜色和像素；
+1. **查**：找出目标页面里写死的颜色、原生控件和重复样式；
 2. **映射**：逐个对应到 `--<前缀>-*` 变量或新组件；
-3. **分批换**：一次只改一个页面或区域，保持项目随时能运行；
-4. **检查**：每换完一块，按[检查与评审](../../workflows/check-and-review.md)检查，并与试用页对照。
+3. **分批换**：一次只改一个页面或区域，保持项目随时能构建运行；
+4. **检查**：每换完一块，按[检查与评审](../../workflows/check-and-review.md)检查，并与确认过的试用页对照。
 
-## 路径 B：单独做组件库
+---
 
-在用户确认的独立目录新建工程：
+## 模式二：从零新建（`greenfield-nibferry`）
+
+### 路径 A：新建应用工程（单仓 Web / Electron / Tauri）
+
+单向依赖：`app → features → ui → theme`。
+
+```text
+<项目根>/
+├── DESIGN.md                              # 设计真源（YAML 参数 + 视觉扩展配方 + 规则）
+├── AGENTS.md                              # 指向本项目 UI 专属技能（征得同意后生成）
+├── .agents/skills/<项目>-ui/
+│   ├── SKILL.md                           # 场景路由表 + 组合约定 + 公开导出清单
+│   ├── assets/                            # 关键页面组合示例源码
+│   └── references/                        # 确认过的深浅色验收截图 PNG
+├── src/
+│   ├── theme/
+│   │   ├── theme.css                      # 底座变量（tokens.mjs 生成，可无损重跑）
+│   │   ├── overrides.css                  # 可选：试用页确认的深浅色视觉扩展变量
+│   │   ├── tokens.json                    # 完整参数 JSON
+│   │   ├── tokens.ts                      # 类型化主题读取与覆写工具
+│   │   └── index.css                      # 唯一样式入口（依次引入 theme.css → overrides.css）
+│   ├── ui/
+│   │   ├── index.ts                       # UI 层公开根入口
+│   │   └── components/<能力模块>/<组件名>/ # <Name>.tsx + <Name>.css + README.md
+│   ├── features/<领域>/                   # 业务视图、领域状态与数据，只消费 theme + ui
+│   └── app/                               # 路由、主题切换状态与根入口（App.tsx / main.tsx）
+└── tests/
+    └── consumer.tsx                       # 消费方视角类型验收（只从公开根入口导入）
+```
+
+### 路径 B：单独做组件库 / Monorepo（与 Nibferry 同构）
+
+适合沉淀给多个项目复用的 UI 包，支持 pnpm workspace 与独立发包：
 
 ```text
 <库目录>/
-├── package.json                   # name、exports（.、./styles.css、./theme）、files（含 skills/）
 ├── DESIGN.md
-├── llms.txt                       # 组件清单：导入语句与用途
-├── skills/<库名>-ui/SKILL.md      # 用户同意时生成
-├── src/
-│   ├── index.ts
-│   ├── theme/                     # theme.css、overrides.css（可选）、tokens.json、theme.ts
-│   └── components/<分组>/<组件名>/
-├── preview/                       # 可运行的组件预览与确认页
-└── tests/                         # 主题变量与核心交互的基础测试
+├── AGENTS.md                              # 指向组件库专属技能与开发规范
+├── .agents/skills/<库名>-ui               # 指向 packages/react/skills/<库名>-ui 的软链或目录
+├── packages/react/                        # 单包仓库时可直接平铺在根级 src/
+│   ├── package.json                       # 见下方三出口约定
+│   ├── README.md
+│   ├── llms.txt                           # 组件清单：公开导入语句与职责速查
+│   ├── skills/<库名>-ui/                  # 随 npm 包一起分发给消费方 AI 使用
+│   │   ├── SKILL.md
+│   │   ├── assets/                        # 可编译的典型页面组合示例
+│   │   └── references/                    # 对应组合示例的真实截图 PNG
+│   ├── src/
+│   │   ├── index.ts                       # 唯一公开根入口
+│   │   ├── theme/                         # theme.css、overrides.css、tokens.json、tokens.ts
+│   │   └── components/<能力模块>/<组件名>/ # <Name>.tsx + <Name>.css + README.md
+│   └── tests/
+│       └── consumer.tsx                   # 消费方类型验收（只从包根入口导入，拦截漏导出）
+└── preview/                               # 本地组件画廊与确认页（Gallery.tsx + index.html）
 ```
 
-安装依赖和打包前先征得用户同意，不替用户发布或推送。
+独立组件库 `package.json` 关键约定：
+
+- **三出口**：`"."`（组件与主题 API）、`"./styles.css"`（统一样式入口）、`"./theme"`（主题工具与类型）；
+- **CSS 副作用保护**：显式声明 `"sideEffects": ["**/*.css"]`，避免打包器误删组件样式；
+- **随包分发技能**：`"files": ["dist", "skills/<库名>-ui"]`，消费方装包后即可直接加载配套 UI 技能。
+
+安装依赖和构建打包前先征得用户同意，不替用户发布或推送。

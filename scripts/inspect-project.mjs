@@ -31,6 +31,34 @@ function readPackageJson(projectDir) {
   }
 }
 
+function detectCssModules(dir, depth) {
+  if (depth < 0 || !existsSync(dir)) return false;
+  let entries;
+  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return false; }
+  for (const e of entries) {
+    if (e.name === 'node_modules' || e.name === '.git' || e.name === 'dist' || e.name === '.next') continue;
+    if (e.isFile() && /\.module\.(?:css|scss|less)$/i.test(e.name)) return true;
+    if (e.isDirectory() && depth > 0 && detectCssModules(join(dir, e.name), depth - 1)) return true;
+  }
+  return false;
+}
+
+function readWorkspacePackageJsons(projectDir) {
+  const out = [];
+  for (const parent of ['packages', 'apps']) {
+    const base = join(projectDir, parent);
+    if (!existsSync(base)) continue;
+    let entries;
+    try { entries = readdirSync(base, { withFileTypes: true }); } catch { continue; }
+    for (const e of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if (!e.isDirectory()) continue;
+      const { packageJson } = readPackageJson(join(base, e.name));
+      if (packageJson) out.push(packageJson);
+    }
+  }
+  return out;
+}
+
 function readGitStatus(projectDir) {
   const res = spawnSync('git', ['status', '--porcelain'], { cwd: projectDir, encoding: 'utf8' });
   if (res.status !== 0) return [];
@@ -62,16 +90,29 @@ function main() {
   }
 
   const topEntries = readdirSync(projectDir).sort();
-  const probePaths = ['src', 'src/ui', 'src/components/ui', 'DESIGN.md', '.tasteprint', 'components.json'];
+  const probePaths = [
+    'src', 'app', 'packages', 'packages/ui', 'packages/react', 'packages/react/src/components',
+    'src/ui', 'src/components/ui', 'components/ui', 'src/components', 'components',
+    'src/theme', 'src/styles', 'styles', 'assets/styles',
+    'DESIGN.md', 'AGENTS.md', '.tasteprint', 'components.json', 'pnpm-workspace.yaml',
+    '.agents/skills', '.claude/skills', '.codex/skills', '.cursor/rules'
+  ];
   const existingPaths = probePaths.filter(rel => existsSync(join(projectDir, rel)));
+
+  const hasCssModules = ['src', 'app', 'components', 'packages']
+    .map(rel => join(projectDir, rel))
+    .some(dir => detectCssModules(dir, 3));
 
   const builtinKitsDir = fileURLToPath(new URL('../templates/kits', import.meta.url));
   const { packageJson, packageJsonError } = readPackageJson(projectDir);
+  const workspacePackages = readWorkspacePackageJsons(projectDir);
   const result = inspectProjectData({
     packageJson,
     packageJsonError,
+    workspacePackages,
     topEntries,
     existingPaths,
+    hasCssModules,
     gitStatusLines: readGitStatus(projectDir),
     templates: {
       project: listMarkdown(join(projectDir, '.tasteprint', 'templates')),

@@ -47,6 +47,41 @@ test('项目摸底自动识别多种框架、现成组件库、原生 Swift、�
   assert.equal(swift.desktopShell, 'swift-native');
   assert.equal(swift.recommendation.where, 'design-guide');
   assert.match(swift.recommendation.suggestedPrompt, /人工核对清单/);
+
+  // 5. Existing Next.js + CSS Modules + Claude skills -> adopts host conventions.
+  const nextApp = inspectProjectData({
+    packageJson: { name: 'portal', dependencies: { next: '^15.0.0', react: '^19.0.0', tailwindcss: '^4.0.0' } },
+    existingPaths: ['app', 'components/ui', 'styles', '.claude/skills'],
+    hasCssModules: true
+  });
+  assert.equal(nextApp.architectureMode, 'adopt-existing');
+  assert.equal(nextApp.recommendedUiDir, 'components/ui');
+  assert.equal(nextApp.recommendedThemeDir, 'styles');
+  assert.equal(nextApp.recommendedSkillDir, '.claude/skills');
+  assert.ok(nextApp.styling.includes('tailwind') && nextApp.styling.includes('css-modules'));
+  assert.equal(nextApp.existingConventions.uiDir, 'components/ui');
+  assert.equal(nextApp.existingConventions.themeDir, 'styles');
+  assert.equal(nextApp.existingConventions.skillDir, '.claude/skills');
+
+  // 6. Nibferry-style monorepo -> detects workspace package layout, sub-package deps, clean prefix & AGENTS.md.
+  const mono = inspectProjectData({
+    packageJson: { name: 'nibferry-workspace', private: true },
+    workspacePackages: [{ name: 'nibferry', peerDependencies: { react: '^19.0.0' }, dependencies: { '@radix-ui/react-popover': '^1.3.0' } }],
+    existingPaths: ['pnpm-workspace.yaml', 'packages', 'packages/react', 'packages/react/src/components', '.agents/skills', 'AGENTS.md']
+  });
+  assert.equal(mono.isMonorepo, true);
+  assert.equal(mono.framework, 'react');
+  assert.deepEqual(mono.uiLibraries, ['radix']);
+  assert.equal(mono.recommendedPrefix, 'nibferry');
+  assert.equal(mono.hasAgentsMd, true);
+  assert.equal(mono.recommendedUiDir, 'packages/react/src/components');
+  assert.equal(mono.recommendedThemeDir, 'packages/react/src/theme');
+  assert.equal(mono.recommendedSkillDir, '.agents/skills');
+
+  // 7. Empty directory -> greenfield-nibferry default paths.
+  assert.equal(empty.architectureMode, 'greenfield-nibferry');
+  assert.equal(empty.recommendedThemeDir, 'src/theme');
+  assert.equal(empty.recommendedSkillDir, '.agents/skills');
 });
 
 test('三级模板解析严格遵循 项目 > 本机 > 内置，并正确清洗变量前缀', () => {
@@ -80,6 +115,10 @@ test('inspect-project.mjs CLI 扫描临时项目并支持项目级与本机级�
   const proj = join(dir, 'my-app');
   const home = join(dir, 'home');
   mkdirSync(join(proj, '.tasteprint', 'templates'), { recursive: true });
+  mkdirSync(join(proj, 'src', 'styles'), { recursive: true });
+  mkdirSync(join(proj, 'src', 'components'), { recursive: true });
+  mkdirSync(join(proj, '.claude', 'skills'), { recursive: true });
+  writeFileSync(join(proj, 'src', 'components', 'Card.module.css'), '.card {}\n');
   mkdirSync(join(home, 'templates'), { recursive: true });
   writeFileSync(join(proj, 'package.json'), JSON.stringify({
     name: 'desk-helper',
@@ -92,6 +131,11 @@ test('inspect-project.mjs CLI 扫描临时项目并支持项目级与本机级�
   assert.equal(res.status, 0, res.stderr);
   const data = JSON.parse(res.stdout);
   assert.equal(data.framework, 'react');
+  assert.equal(data.architectureMode, 'adopt-existing');
+  assert.equal(data.recommendedUiDir, 'src/components/ui');
+  assert.equal(data.recommendedThemeDir, 'src/styles');
+  assert.equal(data.recommendedSkillDir, '.claude/skills');
+  assert.ok(data.styling.includes('css-modules'));
   assert.deepEqual(data.uiLibraries, ['arco-design']);
   const map = Object.fromEntries(data.templates.map(x => [x.name, x.tier]));
   assert.equal(map['react-custom.md'], 'project');

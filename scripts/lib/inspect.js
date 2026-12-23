@@ -67,7 +67,10 @@ const FRAMEWORK_LABEL = {
 
 export function sanitizePrefix(name) {
   if (typeof name !== 'string') return 'ui';
-  const base = name.replace(/^@[^/]+\//, '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+  const base = name.replace(/^@[^/]+\//, '').toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/(?:-(?:workspace|monorepo|repo))+$/, '')
+    .replace(/^-+|-+$/g, '');
   if (!base || !/^[a-z]/.test(base)) return 'app';
   const short = base.split('-').filter(Boolean).slice(0, 2).join('-').slice(0, 14).replace(/-+$/, '');
   return short === 'tp' ? 'app' : (short || 'app');
@@ -87,16 +90,19 @@ export function resolveTemplates({ project = [], home = [], builtin = [] } = {})
 export function inspectProjectData({
   packageJson = null,
   packageJsonError = null,
+  workspacePackages = [],
   topEntries = [],
   existingPaths = [],
+  hasCssModules = false,
   gitStatusLines = [],
   templates = {}
 } = {}) {
-  const deps = {
-    ...(packageJson?.dependencies || {}),
-    ...(packageJson?.devDependencies || {}),
-    ...(packageJson?.peerDependencies || {})
-  };
+  const pkgList = [packageJson, ...(Array.isArray(workspacePackages) ? workspacePackages : [])].filter(Boolean);
+  const deps = Object.assign({}, ...pkgList.flatMap(pkg => [
+    pkg.peerDependencies || {},
+    pkg.devDependencies || {},
+    pkg.dependencies || {}
+  ]));
   const hasDep = name => Object.hasOwn(deps, name);
   const pathSet = new Set(existingPaths);
   const entrySet = new Set(topEntries);
@@ -129,16 +135,57 @@ export function inspectProjectData({
   for (const [dep, id] of STYLE_SYSTEMS) {
     if (hasDep(dep) && !styling.includes(id)) styling.push(id);
   }
+  if (hasCssModules && !styling.includes('css-modules')) styling.push('css-modules');
   if (styling.length === 0) styling.push('plain-css');
 
+  const isMonorepo = Boolean(
+    pathSet.has('pnpm-workspace.yaml') || pathSet.has('packages') ||
+    Array.isArray(packageJson?.workspaces) ||
+    (packageJson?.workspaces && typeof packageJson.workspaces === 'object')
+  );
   const isExistingProject = Boolean(packageJson) || Boolean(packageJsonError) ||
-    desktopShell !== 'none' || framework !== 'unknown' || pathSet.has('src') || entrySet.has('index.html');
+    desktopShell !== 'none' || framework !== 'unknown' || pathSet.has('src') ||
+    pathSet.has('app') || isMonorepo || entrySet.has('index.html');
   const dirtyFiles = gitStatusLines.map(l => l.trim()).filter(Boolean);
   const hasDirtyGit = dirtyFiles.length > 0;
   const hasDesignMd = pathSet.has('DESIGN.md');
+  const hasAgentsMd = pathSet.has('AGENTS.md');
   const hasTasteprintDir = pathSet.has('.tasteprint');
 
-  const recommendedUiDir = pathSet.has('src/components/ui') ? 'src/components/ui' : 'src/ui';
+  const detectedUiDir = pathSet.has('packages/react/src/components') ? 'packages/react/src/components'
+    : pathSet.has('packages/ui') ? 'packages/ui'
+    : pathSet.has('src/components/ui') ? 'src/components/ui'
+    : pathSet.has('components/ui') ? 'components/ui'
+    : pathSet.has('src/ui') ? 'src/ui'
+    : pathSet.has('src/components') ? 'src/components/ui'
+    : pathSet.has('components') ? 'components/ui'
+    : null;
+  const recommendedUiDir = detectedUiDir || 'src/ui';
+
+  const detectedThemeDir = pathSet.has('packages/react/src/components') ? 'packages/react/src/theme'
+    : pathSet.has('src/theme') ? 'src/theme'
+    : pathSet.has('src/styles') ? 'src/styles'
+    : pathSet.has('styles') ? 'styles'
+    : pathSet.has('assets/styles') ? 'assets/styles'
+    : null;
+  const recommendedThemeDir = detectedThemeDir || (isExistingProject ? `${recommendedUiDir}/theme` : 'src/theme');
+
+  const detectedSkillDir = pathSet.has('.agents/skills') ? '.agents/skills'
+    : pathSet.has('.claude/skills') ? '.claude/skills'
+    : pathSet.has('.codex/skills') ? '.codex/skills'
+    : pathSet.has('.cursor/rules') ? '.cursor/rules'
+    : null;
+  const recommendedSkillDir = detectedSkillDir || '.agents/skills';
+
+  const architectureMode = isExistingProject ? 'adopt-existing' : 'greenfield-nibferry';
+  const existingConventions = {
+    uiDir: detectedUiDir,
+    themeDir: detectedThemeDir,
+    skillDir: detectedSkillDir,
+    hasAgentsMd,
+    isMonorepo,
+    hasCssModules: Boolean(hasCssModules)
+  };
   const projectName = typeof packageJson?.name === 'string' && packageJson.name.trim()
     ? packageJson.name.trim()
     : null;
@@ -184,19 +231,25 @@ export function inspectProjectData({
     kind: 'tasteprint-project-inspection',
     version: 1,
     isExistingProject,
+    architectureMode,
     projectName,
     framework,
     desktopShell,
     uiLibraries,
     styling,
+    isMonorepo,
     hasDesignMd,
+    hasAgentsMd,
     hasTasteprintDir,
     hasDirtyGit,
     dirtyCount: dirtyFiles.length,
     dirtyWarning: hasDirtyGit ? `检测到 ${dirtyFiles.length} 处未提交的 Git 改动，交付时绝不覆盖用户未提交的修改` : null,
     packageJsonWarning: packageJsonError || null,
     recommendedUiDir,
+    recommendedThemeDir,
+    recommendedSkillDir,
     recommendedPrefix,
+    existingConventions,
     templates: resolvedTemplates,
     recommendation
   };
