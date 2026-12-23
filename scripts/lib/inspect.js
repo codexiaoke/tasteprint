@@ -72,8 +72,10 @@ export function sanitizePrefix(name) {
     .replace(/(?:-(?:workspace|monorepo|repo))+$/, '')
     .replace(/^-+|-+$/g, '');
   if (!base || !/^[a-z]/.test(base)) return 'app';
-  const short = base.split('-').filter(Boolean).slice(0, 2).join('-').slice(0, 14).replace(/-+$/, '');
-  return short === 'tp' ? 'app' : (short || 'app');
+  const [first, second] = base.split(/-+/, 2);
+  const short = second && first.length + 1 + second.length <= 14
+    ? `${first}-${second}` : first.slice(0, 14);
+  return short === 'tp' ? 'app' : short;
 }
 
 /**

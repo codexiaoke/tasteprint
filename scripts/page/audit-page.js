@@ -4,6 +4,21 @@
 (() => {
   const LIMIT = 4000;
   const OVERLAP_LIMIT = 350;
+  const requestedRoot = window.__tasteprintAuditRoot;
+  let auditRoot = document.body;
+  if (typeof requestedRoot === 'string') {
+    try { auditRoot = document.querySelector(requestedRoot) || document.body; } catch {}
+  } else if (requestedRoot?.nodeType === 1) {
+    auditRoot = requestedRoot;
+  }
+  const scoped = auditRoot !== document.body;
+  const activeEl = !scoped || auditRoot.contains(document.activeElement) ? document.activeElement : null;
+  function auditElements(selector) {
+    const elements = [...auditRoot.querySelectorAll(selector)];
+    if (scoped && auditRoot.matches(selector)) elements.unshift(auditRoot);
+    return elements;
+  }
+
   const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const colorCache = new Map();
   const styleCache = new Map();
@@ -177,16 +192,17 @@
   const issues = [];
   const push = issue => issues.push(issue);
 
-  // 1. Horizontal scroll check on root viewport.
-  const docEl = document.documentElement;
-  if (docEl.scrollWidth > docEl.clientWidth + 1) {
+  // 1. Horizontal scroll check on the viewport or the requested container.
+  const viewport = scoped ? auditRoot : document.documentElement;
+  if (viewport.scrollWidth > viewport.clientWidth + 1) {
     push({
       rule: 'check:horizontal-scroll',
       severity: 'blocking',
-      selector: 'html',
-      message: `页面出现横向滚动（内容宽 ${docEl.scrollWidth}px，窗口宽 ${docEl.clientWidth}px）`,
+      selector: scoped ? selectorOf(auditRoot) : 'html',
+      message: `${scoped ? '容器' : '页面'}出现横向滚动（内容宽 ${viewport.scrollWidth}px，${scoped ? '容器' : '窗口'}宽 ${viewport.clientWidth}px）`,
       fix: '检查超宽块或固定宽度元素，允许文本列收缩（min-width: 0）或改用自适应布局',
-      box: { x: 0, y: 0, width: docEl.clientWidth, height: Math.min(docEl.clientHeight, 60) }
+      box: scoped ? boxOf(auditRoot.getBoundingClientRect())
+        : { x: 0, y: 0, width: viewport.clientWidth, height: Math.min(viewport.clientHeight, 60) }
     });
   }
 
@@ -196,8 +212,8 @@
   const INTERACTIVE_ROLES = new Set(['button', 'link', 'tab', 'menuitem', 'option', 'switch', 'checkbox', 'radio', 'combobox']);
 
   // Dedicated full-DOM native control pass so controls inside closed <dialog> or collapsed panels cannot slip through.
-  if (document.body) {
-    for (const el of document.body.querySelectorAll('select, input, datalist, progress, meter')) {
+  if (auditRoot) {
+    for (const el of auditElements('select, input, datalist, progress, meter')) {
       if (el.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')) continue;
       const isHiddenProxy = el.getAttribute('tabindex') === '-1' && el.getAttribute('aria-hidden') === 'true';
       if (isHiddenProxy || el.hidden) continue;
@@ -274,7 +290,7 @@
     }
 
     // Native browser validation bubble check: <form> with constraints but without novalidate.
-    for (const form of document.body.querySelectorAll('form:not([novalidate])')) {
+    for (const form of auditElements('form:not([novalidate])')) {
       if (form.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')) continue;
       if (!form.querySelector('[required], [pattern], [min], [max], [minlength], [maxlength], input[type="email"], input[type="url"], input[type="number"]')) continue;
       const rect = form.getBoundingClientRect();
@@ -289,7 +305,7 @@
     }
 
     // Modal <dialog> stacked over <dialog>, or misused as a picker/calendar.
-    const openDialogs = [...document.body.querySelectorAll('dialog[open]')]
+    const openDialogs = auditElements('dialog[open]')
       .filter(d => !d.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]'));
     if (openDialogs.length > 1) {
       const top = openDialogs[openDialogs.length - 1];
@@ -306,11 +322,11 @@
     // Open popover / floating picker bounds, dialog footer overlap, and calendar cell proportion checks.
     const openModalContainers = [
       ...openDialogs,
-      ...[...document.body.querySelectorAll('[role="dialog"][aria-modal="true"]')]
+      ...auditElements('[role="dialog"][aria-modal="true"]')
         .filter(d => !d.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]') && isRendered(d))
     ];
     const popoverSet = new Set();
-    for (const pop of document.body.querySelectorAll('[popover]:popover-open, [role="listbox"], [role="menu"], [data-placement], [role="dialog"]:not([aria-modal="true"])')) {
+    for (const pop of auditElements('[popover]:popover-open, [role="listbox"], [role="menu"], [data-placement], [role="dialog"]:not([aria-modal="true"])')) {
       if (pop.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')) continue;
       if (!isRendered(pop)) continue;
       const isNativePop = pop.matches('[popover]:popover-open');
@@ -376,7 +392,6 @@
       }
     }
     // Nested double focus ring & active focus-ring contrast check on active element (evaluated after stylesheet scan).
-    const activeEl = document.activeElement;
     if (activeEl && activeEl !== document.body && activeEl !== document.documentElement &&
       !activeEl.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')) {
       const aCs = style(activeEl);
@@ -401,7 +416,7 @@
       }
     }
     const PICKER_DIALOG_RE = /(?:picker|calendar|date|select|dropdown|日历|日期|下拉)/i;
-    for (const dlg of document.body.querySelectorAll('dialog')) {
+    for (const dlg of auditElements('dialog')) {
       if (dlg.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')) continue;
       const hint = `${dlg.id || ''} ${typeof dlg.className === 'string' ? dlg.className : ''} ${dlg.getAttribute('aria-label') || ''}`;
       if (!PICKER_DIALOG_RE.test(hint)) continue;
@@ -418,7 +433,7 @@
   }
 
   const CJK_FALLBACK_RE = /PingFang|Microsoft YaHei|Hiragino|Noto Sans CJK|Source Han|Heiti|SimHei|system-ui|-apple-system/i;
-  const all = document.body ? [document.body, ...document.body.querySelectorAll('*')] : [];
+  const all = auditRoot ? [auditRoot, ...auditRoot.querySelectorAll('*')] : [];
   let visited = 0;
   let hasCjk = false;
   let cjkMissingFallback = null;
@@ -717,10 +732,11 @@
   let hasStyleRules = false;
   let hasActiveRule = false;
   const focusWithinHosts = new Set();
+  const visibleFocusBases = new Set();
   const focusCheckQueue = [];
   const checkedFocusColors = new Set();
-  const rootStyle = style(document.documentElement);
-  const canvasBg = document.body ? background(document.body) : rootBackground();
+  const rootStyle = style(scoped ? auditRoot : document.documentElement);
+  const canvasBg = background(auditRoot);
   function extractColorToken(raw) {
     if (!raw || typeof raw !== 'string') return null;
     const varMatch = /var\(\s*--[\w-]+\s*(?:,\s*[^)]+)?\)/.exec(raw);
@@ -771,22 +787,62 @@
       });
     }
   }
+  // Commas in :is(), :where() and attribute values belong to the same selector.
+  function splitSelectors(text) {
+    if (!text.includes(',')) return [text];
+    const parts = [];
+    let start = 0, depth = 0, quote = '';
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (c === '\\') { i++; continue; }
+      if (quote) {
+        if (c === quote) quote = '';
+      } else if (c === '"' || c === "'") quote = c;
+      else if (c === '(' || c === '[') depth++;
+      else if (c === ')' || c === ']') depth--;
+      else if (c === ',' && depth === 0) {
+        parts.push(text.slice(start, i));
+        start = i + 1;
+      }
+    }
+    parts.push(text.slice(start));
+    return parts;
+  }
+  const focusVisible = /:focus-visible(?![-\w])/;
+  function focusBase(selector, pseudo) {
+    return selector.replace(pseudo, '').trim().replace(/\s+/g, ' ');
+  }
+  function matchesAuditRoot(selector) {
+    const base = selector.replace(/:(?:focus-visible|focus-within|focus|hover|active)(?![-\w])/g, '').trim();
+    if (!auditRoot || !base) return true;
+    try {
+      return auditRoot.matches(base) || Boolean(auditRoot.querySelector(base));
+    } catch {
+      // An unsupported selector is not evidence that the rule is unused.
+      return true;
+    }
+  }
   function scanRuleList(rules) {
     for (const rule of rules) {
       if (rule.type === 1) {
         hasStyleRules = true;
         const selText = rule.selectorText || '';
-        if (/:active\b/.test(selText)) hasActiveRule = true;
-        for (const part of selText.split(',')) {
+        if (!/:(?:active|focus)/.test(selText)) continue;
+        for (const part of splitSelectors(selText)) {
           const trimmed = part.trim();
+          if (scoped && !matchesAuditRoot(trimmed)) continue;
+          if (/:active\b/.test(trimmed)) hasActiveRule = true;
           const fw = /^(.+?):focus-within\b/.exec(trimmed);
           if (fw && hasVisibleFocusStyle(rule.style)) {
             focusWithinHosts.add(fw[1].trim());
             const fwColor = rule.style.outlineColor || rule.style.outline || rule.style.borderColor || rule.style.border;
             if (fwColor) checkFocusColor(fwColor, trimmed);
           }
-          if (/:focus(?:-visible)?\b/.test(trimmed)) {
+          if (/:focus(?:-visible)?(?![-\w])/.test(trimmed)) {
             const st = rule.style;
+            if (focusVisible.test(trimmed) && hasVisibleFocusStyle(st)) {
+              visibleFocusBases.add(focusBase(trimmed, focusVisible));
+            }
             const noOutline = st.outline === 'none' || st.outline === '0' || st.outline === '0px' || st.outlineStyle === 'none';
             const hasReplacement = Boolean(st.boxShadow && st.boxShadow !== 'none') || Boolean(st.borderColor);
             if (noOutline && !hasReplacement) {
@@ -810,6 +866,8 @@
     }
   } catch {}
   for (const { selText } of focusCheckQueue) {
+    if (!focusVisible.test(selText) && visibleFocusBases.has(focusBase(selText, /:focus(?![-\w])/))) continue;
+    if (!scoped && !matchesAuditRoot(selText)) continue;
     // Allow inner inputs/buttons inside a composite wrapper (e.g. `.search input:focus`) to hide native outline
     // when the parent wrapper explicitly paints a visible `:focus-within` focus ring.
     const delegatedToWrapper = [...focusWithinHosts].some(host =>
@@ -826,15 +884,14 @@
     });
   }
   // Runtime nested double focus ring check on active child inside a tight :focus-within composite input wrapper.
-  if (document.body) {
-    const activeEl = document.activeElement;
+  if (auditRoot) {
     const isCompositeChild = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' ||
       activeEl.tagName === 'BUTTON' || activeEl.getAttribute('role') === 'button');
     if (isCompositeChild && !activeEl.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')) {
       const aCs = style(activeEl);
       const aHasOutline = aCs.outlineStyle !== 'none' && (parseFloat(aCs.outlineWidth) || 0) >= 1;
       const wrap = activeEl.parentElement;
-      if (aHasOutline && wrap && wrap !== document.body && wrap !== document.documentElement) {
+      if (aHasOutline && activeEl !== auditRoot && wrap && wrap !== document.body && wrap !== document.documentElement) {
         const ar = activeEl.getBoundingClientRect();
         const wr = wrap.getBoundingClientRect();
         const wCs = style(wrap);
@@ -860,8 +917,8 @@
       }
     }
   }
-  const enabledButtons = document.body
-    ? [...document.body.querySelectorAll('button:not(:disabled), [role="button"]:not([aria-disabled="true"])')]
+  const enabledButtons = auditRoot
+    ? auditElements('button:not(:disabled), [role="button"]:not([aria-disabled="true"])')
       .filter(b => !b.closest('[data-tasteprint-preview-bar], [data-tasteprint-audit-overlay]')).length
     : 0;
   if (hasStyleRules && enabledButtons >= 2 && !hasActiveRule) {
@@ -902,6 +959,7 @@
   return {
     kind: 'tasteprint-audit',
     version: 1,
+    ...(scoped ? { scope: typeof requestedRoot === 'string' ? requestedRoot : selectorOf(auditRoot) } : {}),
     url: location.origin + location.pathname,
     viewport: { width: innerWidth, height: innerHeight },
     theme: document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),

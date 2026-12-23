@@ -17,6 +17,7 @@
    - **快检**：`1280-<主模式>`、`960-<主模式>`、`1280-<另一模式>`；
    - **全检**：`1280-light`、`1280-dark`、`960-light`、`960-dark`、`1280-long`（超长内容）、`1280-empty`（空状态）。页面没有切换超长或空状态的办法时，注明未覆盖。
 2. 每个环境把 `"$SKILL_DIR/scripts/page/audit-page.js"` 的文件内容注入页面执行，返回的 JSON 存为 `.tasteprint/work/audit-<环境>.json`。不必把脚本内容打印进上下文。
+   - 已有项目局部改版（`adopt-existing`）只验新页面时，可在注入前设置 `window.__tasteprintAuditRoot = '<新页面根选择器>'`，避开未改动的旧导航，查完执行 `delete window.__tasteprintAuditRoot`。
    - 试用页切换环境用 `window.__tasteprintPreview.setState({ mode: 'dark' })` 或 `{ dataState: 'long' }`；`dataState` 可选 `normal`、`long`、`empty`。查完调用 `window.__tasteprintPreview.reset()`。
    - 切换后等过渡结束（约 500ms）再注入，否则会读到中间色。
 3. 汇总。有几份报告就传几个 `--input`；`--scan-file` 只传本次新写或改过的样式、组件和页面文件：

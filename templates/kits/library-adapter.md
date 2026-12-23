@@ -14,13 +14,15 @@
 | CSS 变量 | Element Plus `--el-*`、Arco Design `--color-*`、TDesign `--td-*` | 先生成带项目前缀的 `theme.css`，再写映射表，把库变量指向 `--<前缀>-*` |
 | 源码内嵌 + Tailwind | shadcn/ui | 用 `--format tailwind` 接入主题变量，组件放进 `src/components/ui/` |
 
-产物放在 `<UI目录>/theme/`。命令骨架与[交付流程第 3 节](../../workflows/deliver.md#3-生成交付物)相同，只换格式：
+在已有项目（`adopt-existing`）中只改一个页面时，将 `<ConfigProvider>` 或变量映射限定在该页面或新模块的根容器内，保留应用根节点和其他页面的样式。
+
+产物放在项目摸底推荐的 `<主题目录>/`（`recommendedThemeDir`），已有 `src/styles/` 时直接放入其中。命令骨架与[交付流程第 3 节](../../workflows/deliver.md#3-生成交付物)相同，只换格式：
 
 ```sh
 # Tailwind v4
-node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format tailwind --prefix <前缀> --no-overwrite --output <UI目录>/theme/theme.css
+node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format tailwind --prefix <前缀> --no-overwrite --output <主题目录>/theme.css
 # Ant Design
-node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format antd --no-overwrite --output <UI目录>/theme/antd-theme.json
+node "$SKILL_DIR/scripts/tokens.mjs" --input .tasteprint/knobs.json --format antd --no-overwrite --output <主题目录>/antd-theme.json
 ```
 
 ## 2. 映射参数

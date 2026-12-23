@@ -18,8 +18,10 @@ function modeTheme(tokens, mode) {
       colorPrimaryActive: s['accent-solid-hover'],
       colorPrimaryBg: s['accent-fill'],
       colorPrimaryBgHover: s['accent-fill-hover'],
-      colorPrimaryBorder: s['accent-border'],
+      colorPrimaryBorder: s['focus-ring'],
       colorPrimaryText: s['accent-text'],
+      colorLink: s['accent-text'],
+      colorLinkHover: s.text,
       colorInfo: s['accent-solid'],
       colorError: s['danger-solid'],
       colorErrorBg: s['danger-fill'],
@@ -46,6 +48,7 @@ function modeTheme(tokens, mode) {
       colorText: s.text,
       colorTextSecondary: s['text-muted'],
       colorTextTertiary: s['text-muted'],
+      colorTextPlaceholder: s['text-muted'],
       borderRadius: radius.md,
       borderRadiusSM: radius.sm,
       borderRadiusLG: radius.lg,
@@ -67,12 +70,29 @@ function modeTheme(tokens, mode) {
       Button: {
         primaryColor: s['on-accent'],
         fontWeight: typography.weight.action,
+        defaultColor: s.text,
         defaultBg: s.fill,
-        defaultBorderColor: s.border
+        defaultBorderColor: s.border,
+        defaultHoverBg: s['fill-hover'],
+        defaultHoverBorderColor: s['border-hover'],
+        defaultShadow: 'none',
+        primaryShadow: 'none'
       },
       Input: {
         activeBorderColor: s['focus-ring'],
-        hoverBorderColor: s['border-hover']
+        hoverBorderColor: s['border-hover'],
+        activeShadow: 'none',
+        errorActiveShadow: 'none'
+      },
+      Switch: {
+        trackHeight: 24,
+        handleSize: 20,
+        handleShadow: 'none',
+        colorTextQuaternary: s.solid,
+        colorTextTertiary: s['solid-hover']
+      },
+      Checkbox: {
+        colorBorder: s.solid
       },
       Menu: {
         itemBorderRadius: radius.md

@@ -99,7 +99,12 @@ test('三级模板解析严格遵循 项目 > 本机 > 内置，并正确清洗�
   assert.equal(byName['library-adapter.md'].tier, 'builtin');
 
   assert.equal(sanitizePrefix('@org/My_Chat_App'), 'my-chat');
+  assert.equal(sanitizePrefix('clearflow-console'), 'clearflow');
+  assert.equal(sanitizePrefix('shipdeck-ops'), 'shipdeck-ops');
+  assert.equal(sanitizePrefix('my-app'), 'my-app');
+  assert.equal(sanitizePrefix('clearflow-web1'), 'clearflow-web1');
   assert.equal(sanitizePrefix('abcdefghijklm-xyz'), 'abcdefghijklm');
+  assert.equal(sanitizePrefix('abcdefghijklmno-xyz'), 'abcdefghijklmn');
   assert.equal(sanitizePrefix('1234'), 'app');
   assert.equal(sanitizePrefix('tp'), 'app');
 

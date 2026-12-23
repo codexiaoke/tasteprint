@@ -5,9 +5,114 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { scanSourceHardcoded, summarizeAudit } from '../scripts/lib/audit.js';
 
 const cli = fileURLToPath(new URL('../scripts/audit.mjs', import.meta.url));
+const auditor = readFileSync(new URL('../scripts/page/audit-page.js', import.meta.url), 'utf8');
+
+// Run the unmodified page expression against two sibling areas, with focus in the old navigation.
+function auditFixture(rules, scope) {
+  function element(tagName, id, ...children) {
+    const el = {
+      nodeType: 1, tagName, id, children, childNodes: children, textContent: id,
+      getAttribute: () => null, hasAttribute: () => false, closest: () => null,
+      getBoundingClientRect: () => ({ left: 0, top: 0, right: 20, bottom: 20, width: 20, height: 20 }),
+      contains(node) { return this === node || children.some(child => child.contains(node)); },
+      matches(selector) {
+        if (selector === '[' || selector.includes(':unsupported')) throw new SyntaxError(selector);
+        if (selector === ':is(#old, #save)') return id === 'old' || id === 'save';
+        if (/^#page\s+#save$/.test(selector)) return id === 'save';
+        if (selector.includes(')') && !selector.includes('(')) throw new SyntaxError(selector);
+        if (selector.startsWith('button:not(:disabled)')) return tagName === 'BUTTON';
+        if (selector.startsWith('select, input,')) return tagName === 'SELECT';
+        return selector === '*' || selector === '#' + id || selector === tagName.toLowerCase();
+      },
+      querySelectorAll(selector) {
+        return children.flatMap(child => [
+          ...(child.matches(selector) ? [child] : []), ...child.querySelectorAll(selector)
+        ]);
+      },
+      querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+    };
+    for (const child of children) child.parentElement = el;
+    return el;
+  }
+  const oldButton = element('BUTTON', 'old');
+  const page = element('MAIN', 'page', element('BUTTON', 'save'), element('SELECT', 'newSelect'));
+  const body = element('BODY', 'body', element('NAV', 'nav', oldButton, element('SELECT', 'oldSelect')), page);
+  const html = element('HTML', 'html', body);
+  html.dataset = { theme: 'light' };
+  const document = {
+    body, documentElement: html, activeElement: oldButton,
+    querySelector: selector => html.querySelector(selector),
+    createElement: () => ({ getContext: () => ({
+      clearRect() {}, fillRect() {}, getImageData: () => ({ data: [255, 255, 255, 255] })
+    }) }),
+    styleSheets: [{ cssRules: rules.map(([selectorText, style = { outline: 'none' }]) =>
+      ({ type: 1, selectorText, style })) }]
+  };
+  return structuredClone(runInNewContext(auditor, {
+    window: { __tasteprintAuditRoot: scope === 'element' ? page : scope },
+    document, location: { origin: 'https://example.test', pathname: '/' },
+    innerWidth: 1280, innerHeight: 800,
+    getComputedStyle: el => ({
+      visibility: 'visible', display: el.tagName === 'SELECT' ? 'none' : 'block',
+      outlineStyle: el === oldButton ? 'solid' : 'none', outlineWidth: '2px', outlineColor: '#fff'
+    })
+  }));
+}
+
+test('焦点检查区分 :focus-within 和 :focus，只豁免同一选择器的可见键盘焦点', () => {
+  const report = auditFixture([
+    ['#page:focus-within'],
+    ['#save:focus, #old:focus'],
+    ['#save:focus-visible', { boxShadow: '0 0 0 2px currentColor' }],
+    ['#page #save:focus-visible', { outline: '2px solid currentColor' }],
+    ['#page   #save:focus'],
+    ['#old:focus-visible', { color: 'blue' }],
+    ['#save:focus-visible']
+  ]);
+  const blocked = report.issues.filter(i => i.rule === 'check:visible-focus' && i.severity === 'blocking');
+  assert.deepEqual(blocked.map(i => i.selector), ['#old:focus', '#save:focus-visible']);
+});
+
+test('焦点检查跳过未使用的组件规则，保留动态状态下的真实问题和无法解析的选择器', () => {
+  const report = auditFixture([
+    [':where(.css-dev-only-demo) a:focus, .ant-input-borderless:focus'],
+    [':where(.ghost, .missing) a:focus, :is(#old, #save):focus'],
+    ['#save:hover:active:focus-visible'],
+    ['#old:unsupported:focus']
+  ]);
+  const blocked = report.issues.filter(i => i.rule === 'check:visible-focus');
+  assert.deepEqual(blocked.map(i => i.selector), [
+    ':is(#old, #save):focus', '#save:hover:active:focus-visible', '#old:unsupported:focus'
+  ]);
+});
+
+test('局部审计按选择器或元素限制原生控件、可见元素、按钮计数与焦点，找不到根时回退全页', () => {
+  const rules = [['#old:focus'], ['#nav:focus-visible', { outline: '2px solid #fff' }], ['#page:focus'], ['#save:focus']];
+  const full = auditFixture(rules);
+  assert.equal(full.kind, 'tasteprint-audit');
+  assert.equal(full.version, 1);
+  assert.equal(full.counts.visited, 5);
+  assert.ok(full.issues.some(i => i.rule === 'check:state-color'));
+  assert.ok(full.issues.some(i => i.rule === 'check:visible-focus' && i.selector === '#old:focus'));
+  assert.ok(full.issues.some(i => i.rule === 'check:control-contrast' && i.selector === '#old'));
+  for (const missing of ['#missing', '[']) assert.deepEqual(auditFixture(rules, missing), full);
+  for (const scope of ['#page', 'element']) {
+    const local = auditFixture(rules, scope);
+    assert.equal(local.scope, '#page');
+    assert.equal(local.counts.visited, 2);
+    assert.deepEqual(local.issues.map(i => [i.rule, i.selector]), [
+      ['check:native-control', '#newSelect'],
+      ['check:target-size', '#save'],
+      ['check:visible-focus', '#page:focus'],
+      ['check:visible-focus', '#save:focus']
+    ]);
+  }
+  assert.deepEqual(auditFixture(rules, '#newSelect').issues.map(i => i.selector), ['#newSelect']);
+});
 
 test('源码硬编码扫描检出新增文件里的硬编码色值与像素，忽略主题文件、变量定义与 0/1px', () => {
   const issues = scanSourceHardcoded([

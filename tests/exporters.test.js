@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generateTokens } from '../scripts/lib/tokens.js';
+import { contrastRatio } from '../scripts/lib/color.js';
 import { EXPORTER_FORMATS, exportTokens } from '../scripts/lib/exporters/index.js';
 import { toDtcg } from '../scripts/lib/exporters/dtcg.js';
 import { toAntdTheme } from '../scripts/lib/exporters/antd.js';
@@ -48,6 +49,34 @@ test('可选 Ant Design 主题导出器输出浅深两套配置、紧凑算法�
   assert.equal(antd.light.token.borderRadius, 5);
   assert.equal(antd.light.token.motion, false);
   assert.equal(antd.light.components.Button.primaryColor, compactTokens.semantic.light['on-accent']);
+});
+
+test('Ant Design 深浅主题映射焦点、链接、控件对比度和开关尺寸，并去除默认阴影', () => {
+  const antd = toAntdTheme(compactTokens);
+  for (const mode of ['light', 'dark']) {
+    const s = compactTokens.semantic[mode];
+    const { token, components: { Button, Input, Switch, Checkbox } } = antd[mode];
+    assert.equal(token.colorTextPlaceholder, s['text-muted']);
+    assert.equal(token.colorPrimaryBorder, s['focus-ring']);
+    assert.equal(token.colorLink, s['accent-text']);
+    assert.equal(token.colorLinkHover, s.text);
+    assert.equal(Button.defaultColor, s.text);
+    assert.equal(Button.defaultHoverBg, s['fill-hover']);
+    assert.equal(Button.defaultHoverBorderColor, s['border-hover']);
+    assert.equal(Button.defaultShadow, 'none');
+    assert.equal(Button.primaryShadow, 'none');
+    assert.equal(Input.activeShadow, 'none');
+    assert.equal(Input.errorActiveShadow, 'none');
+    assert.equal(Switch.trackHeight, 24);
+    assert.equal(Switch.handleSize, 20);
+    assert.equal(Switch.handleShadow, 'none');
+    assert.equal(Switch.colorTextQuaternary, s.solid);
+    assert.equal(Switch.colorTextTertiary, s['solid-hover']);
+    assert.equal(Checkbox.colorBorder, s.solid);
+    for (const color of [Switch.colorTextQuaternary, Switch.colorTextTertiary, Checkbox.colorBorder]) {
+      assert.ok(contrastRatio(color, token.colorBgContainer) >= 3);
+    }
+  }
 });
 
 test('Google DESIGN.md 双层导出包含 YAML 精确数值与中文设计规则', () => {
