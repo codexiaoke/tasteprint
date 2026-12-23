@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { resolveBaselineTokensPath } from './resolve-baseline.mjs';
 import { inferKnobs, summarizeSnapshot } from './lib/reference.js';
 
 const usage = `用法：
@@ -8,7 +8,7 @@ const usage = `用法：
       输出网页采集脚本。交给浏览器的“执行页面脚本”能力，保存返回的 JSON。
   node scripts/reference.mjs --print-scanner
       输出截图像素扫描脚本。在浏览器标签页打开本地截图后执行，保存返回的 JSON。
-  node scripts/reference.mjs --input 参考.json [--output 结果.json] [--knobs 旋钮.json] [--baseline 基准目录]
+  node scripts/reference.mjs --input 参考.json [--output 结果.json] [--knobs 旋钮.json] [--baseline 内置名或目录路径]
       参考.json 可以是采集快照、截图扫描结果，或手工估算的数值。`;
 
 function readJson(file) {
@@ -59,10 +59,7 @@ function main() {
   }
   if (values.input === undefined) throw new Error('缺少 --input。\n' + usage);
 
-  const baselinePath = values.baseline
-    ? join(values.baseline, 'tokens.json')
-    : new URL('../baseline/tokens.json', import.meta.url);
-  const baseline = readJson(baselinePath);
+  const baseline = readJson(resolveBaselineTokensPath(values.baseline));
   const input = readJson(values.input);
   const features = input && input.kind === 'tasteprint-snapshot' ? summarizeSnapshot(input) : input;
   const result = inferKnobs(baseline, features);

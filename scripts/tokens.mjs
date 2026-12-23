@@ -1,10 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { resolveBaselineTokensPath } from './resolve-baseline.mjs';
 import { generateTokens } from './lib/tokens.js';
 import { exportTokens, EXPORTER_FORMATS } from './lib/exporters/index.js';
 
-const usage = `用法：node scripts/tokens.mjs [--input 旋钮.json] [--format ${EXPORTER_FORMATS.join('|')}] [--output 文件] [--no-overwrite] [--prefix tp] [--name 项目名] [--baseline 基准目录]
+const usage = `用法：node scripts/tokens.mjs [--input 旋钮.json] [--format ${EXPORTER_FORMATS.join('|')}] [--output 文件] [--no-overwrite] [--prefix tp] [--name 项目名] [--baseline 内置名或目录路径]
 默认使用基准旋钮，将 JSON 写到标准输出。--prefix 指定 CSS 变量前缀；--name 用于 design-md 标题；--no-overwrite 在目标文件已存在时拒绝覆盖。`;
 
 function readJson(file) {
@@ -39,13 +39,10 @@ function main() {
   } catch {
     throw new Error('参数有误，请检查参数名和取值。\n' + usage);
   }
-  const { help, input, output, format, prefix, name, baseline: baselineDir } = values;
+  const { help, input, output, format, prefix, name } = values;
   const noOverwrite = values['no-overwrite'];
   if (help) return console.log(usage);
-  const baselinePath = baselineDir
-    ? join(baselineDir, 'tokens.json')
-    : new URL('../baseline/tokens.json', import.meta.url);
-  const baseline = readJson(baselinePath);
+  const baseline = readJson(resolveBaselineTokensPath(values.baseline));
   const tokens = generateTokens(baseline, input === undefined ? {} : readJson(input));
   const result = exportTokens(format, tokens, { prefix, name: name || '项目设计系统' });
   if (output === undefined) return process.stdout.write(result);

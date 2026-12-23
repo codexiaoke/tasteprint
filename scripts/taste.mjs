@@ -2,19 +2,20 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFi
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { resolveBaselineTokensPath } from './resolve-baseline.mjs';
 import {
   FORMAT_VERSION, migrateStore, parseDecisionsJsonl, recordDecision,
   renderTasteMarkdown, resolveKnobs, revokeDecision, serializeDecisionsJsonl, summarizeTaste
 } from './lib/taste.js';
 
 const usage = `用法：
-  node scripts/taste.mjs record --input 选择.json [--home ~/.tasteprint] [--baseline 基准目录]
+  node scripts/taste.mjs record --input 选择.json [--home ~/.tasteprint] [--baseline 内置名或目录路径]
       记录一条明确选择，自动更新 decisions.jsonl 与 taste.md，并检查跨项目升级提议。
   node scripts/taste.mjs revoke --id D001 [--reason 原因] [--home ~/.tasteprint]
       撤回指定编号的偏好记录并重新生成 taste.md。
   node scripts/taste.mjs list [--home ~/.tasteprint]
       查看当前生效的全局偏好、候选偏好与项目覆盖。
-  node scripts/taste.mjs resolve [--explicit f] [--direction 项目方向.json] [--reference f] [--project 名称] [--home dir] [--knobs out.json] [--output out.json]
+  node scripts/taste.mjs resolve [--explicit f] [--direction 项目方向.json] [--reference f] [--project 名称] [--home dir] [--knobs out.json] [--output out.json] [--baseline 内置名或目录路径]
       按 6 级冲突优先级合并最终旋钮并标明来源（--project-dir 为 --direction 的兼容别名）。`;
 
 function readJson(file) {
@@ -109,10 +110,7 @@ function main() {
   const cmd = positionals[0];
   if (values.help || !cmd) return console.log(usage);
 
-  const baselinePath = values.baseline
-    ? join(values.baseline, 'tokens.json')
-    : new URL('../baseline/tokens.json', import.meta.url);
-  const baseline = readJson(baselinePath);
+  const baseline = readJson(resolveBaselineTokensPath(values.baseline));
   const decisions = ensureHome(values.home);
 
   if (cmd === 'record') {
